@@ -1,4 +1,4 @@
-import { initializeApp } from 'firebase/app';
+import { getApp, getApps, initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import {
   doc,
@@ -18,26 +18,72 @@ const DEFAULT_FIREBASE_CONFIG = {
   appId: '1:211233337401:web:d69dac37192ea7c601dde8',
   measurementId: 'G-K45ZGYL788',
   firestoreDatabaseId: '(default)',
-};
+} as const;
+
+function resolveValidValue(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    trimmed === 'undefined' ||
+    trimmed === 'null' ||
+    trimmed.startsWith('[') ||
+    trimmed.includes('MY_')
+  ) {
+    return fallback;
+  }
+  return trimmed;
+}
+
+function resolveValidApiKey(raw: unknown, fallback: string): string {
+  const candidate = resolveValidValue(raw, fallback);
+  return candidate.startsWith('AIza') ? candidate : fallback;
+}
 
 const resolvedFirebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || DEFAULT_FIREBASE_CONFIG.apiKey,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || DEFAULT_FIREBASE_CONFIG.authDomain,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_CONFIG.projectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || DEFAULT_FIREBASE_CONFIG.storageBucket,
-  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || DEFAULT_FIREBASE_CONFIG.messagingSenderId,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || DEFAULT_FIREBASE_CONFIG.appId,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || DEFAULT_FIREBASE_CONFIG.measurementId,
+  apiKey: resolveValidApiKey(
+    import.meta.env.VITE_FIREBASE_API_KEY ?? firebaseAppletConfig.apiKey,
+    DEFAULT_FIREBASE_CONFIG.apiKey,
+  ),
+  authDomain: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? firebaseAppletConfig.authDomain,
+    DEFAULT_FIREBASE_CONFIG.authDomain,
+  ),
+  projectId: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_PROJECT_ID ?? firebaseAppletConfig.projectId,
+    DEFAULT_FIREBASE_CONFIG.projectId,
+  ),
+  storageBucket: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? firebaseAppletConfig.storageBucket,
+    DEFAULT_FIREBASE_CONFIG.storageBucket,
+  ),
+  messagingSenderId: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? firebaseAppletConfig.messagingSenderId,
+    DEFAULT_FIREBASE_CONFIG.messagingSenderId,
+  ),
+  appId: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_APP_ID ?? firebaseAppletConfig.appId,
+    DEFAULT_FIREBASE_CONFIG.appId,
+  ),
+  measurementId: resolveValidValue(
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ?? firebaseAppletConfig.measurementId,
+    DEFAULT_FIREBASE_CONFIG.measurementId,
+  ),
 };
-    
-const rawDatabaseId =
-  import.meta.env.VITE_FIREBASE_DATABASE_ID ||
-  firebaseAppletConfig.firestoreDatabaseId ||
-  DEFAULT_FIREBASE_CONFIG.firestoreDatabaseId;
-const customDatabaseId =
-  rawDatabaseId.trim() && rawDatabaseId.trim() !== '(default)' ? rawDatabaseId.trim() : undefined;
 
-const app = initializeApp(resolvedFirebaseConfig);
+const rawDatabaseId = resolveValidValue(
+  import.meta.env.VITE_FIREBASE_DATABASE_ID ?? firebaseAppletConfig.firestoreDatabaseId,
+  DEFAULT_FIREBASE_CONFIG.firestoreDatabaseId,
+);
+const customDatabaseId = rawDatabaseId !== '(default)' ? rawDatabaseId : undefined;
+
+const app = getApps().length > 0 ? getApp() : initializeApp(resolvedFirebaseConfig);
+console.log('[Firebase Init]', {
+  projectId: app.options.projectId,
+  apiKeyPrefix: app.options.apiKey?.slice(0, 10),
+  apiKeyLength: app.options.apiKey?.length,
+  authDomain: app.options.authDomain,
+});
 
 function createFirestoreClient(): Firestore {
   try {
