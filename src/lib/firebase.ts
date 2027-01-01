@@ -22,18 +22,15 @@ const DEFAULT_FIREBASE_CONFIG = {
 
 const resolvedFirebaseConfig = {
   apiKey:
-    import.meta.env.VITE_FIREBASE_API_KEY ||
-    firebaseAppletConfig.apiKey ||
-    DEFAULT_FIREBASE_CONFIG.apiKey,
-  authDomain:
-    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
-    firebaseAppletConfig.authDomain ||
-    DEFAULT_FIREBASE_CONFIG.authDomain,
-  projectId:
-    import.meta.env.VITE_FIREBASE_PROJECT_ID ||
-    firebaseAppletConfig.projectId ||
-    DEFAULT_FIREBASE_CONFIG.projectId,
-  storageBucket:
+   const resolvedFirebaseConfig = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || DEFAULT_FIREBASE_CONFIG.apiKey,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || DEFAULT_FIREBASE_CONFIG.authDomain,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || DEFAULT_FIREBASE_CONFIG.projectId,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || DEFAULT_FIREBASE_CONFIG.storageBucket,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || DEFAULT_FIREBASE_CONFIG.messagingSenderId,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID || DEFAULT_FIREBASE_CONFIG.appId,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || DEFAULT_FIREBASE_CONFIG.measurementId,
+};
     import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
     firebaseAppletConfig.storageBucket ||
     DEFAULT_FIREBASE_CONFIG.storageBucket,
