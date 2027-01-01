@@ -1,0 +1,736 @@
+import { TravelPackage } from '../types';
+import { DEFAULT_PACKAGES, IMAGES } from './catalog';
+import { EXTRA_TREKKING_PACKAGES, TREKKING_ENRICHMENTS } from './trekkingCatalog';
+
+const DEFAULT_BOOKING_CONDITIONS =
+  'Submitting an inquiry registers a request only. Final availability, domestic flight schedules, permit tariffs, and verified quotations are confirmed in writing before any deposit is requested.';
+
+const DEFAULT_CANCELLATION_POLICY =
+  'Exact cancellation windows, refund tiers, and weather-delay contingencies are supplied with your confirmed quotation prior to booking. Always carry travel insurance covering trip changes and emergency medical evacuation.';
+
+interface PackageEnrichment {
+  packageCode: string;
+  tourCategory: string;
+  shortDescription: string;
+  highlights: string[];
+  tourType: 'group' | 'private' | 'both';
+  minGroupSize: number;
+  maxGroupSize: number;
+  transportation: string;
+  accommodation: string;
+  meals: string;
+  activities: string[];
+  galleryImages: string[];
+  relatedDestinationSlugs: string[];
+  faqs: { question: string; answer: string }[];
+}
+
+const ENRICHMENTS: Record<string, PackageEnrichment> = {
+  'pkg-ebc-classic': {
+    packageCode: 'NHJ-TRK-101',
+    tourCategory: 'adventure',
+    shortDescription:
+      'A steadily paced 14-day Khumbu trek with two acclimatization days, Everest Base Camp, and Kala Patthar sunrise.',
+    highlights: [
+      'Round-trip Lukla mountain flight coordination',
+      'Two dedicated acclimatization stops at Namche Bazaar and Dingboche',
+      'Morning visit to Tengboche Monastery ridge',
+      'Everest Base Camp (5,364 m) and Kala Patthar (5,545 m) sunrise hike',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 10,
+    transportation: 'Kathmandu airport transfers & Lukla/Ramechhap mountain flight (weather permitting)',
+    accommodation: 'City hotel in Kathmandu (B&B) and local teahouse lodges on trail',
+    meals: 'Breakfast in Kathmandu; three daily meals (breakfast, lunch, dinner) on trek days',
+    activities: ['Trekking', 'High-Altitude Hiking', 'Monastery Visits', 'Photography'],
+    galleryImages: [IMAGES.everest, IMAGES.annapurna, IMAGES.manaslu],
+    relatedDestinationSlugs: ['everest-khumbu', 'kala-patthar', 'namche-bazaar', 'tengboche'],
+    faqs: [
+      {
+        question: 'Is prior high-altitude trekking experience required?',
+        answer: 'Regular cardiovascular fitness and multi-day walking preparation are strongly recommended. Acclimatization days are built into the itinerary to support gradual adaptation.',
+      },
+      {
+        question: 'What happens if the Lukla flight is delayed by weather?',
+        answer: 'Mountain flights are weather-dependent. A buffer day is included near the end of the itinerary, and rerouting or helicopter options are coordinated transparently if needed.',
+      },
+    ],
+  },
+  'pkg-abc-sanctuary': {
+    packageCode: 'NHJ-TRK-102',
+    tourCategory: 'group',
+    shortDescription:
+      'Walk through terraced Gurung villages and bamboo forests into the snow-walled amphitheater of Annapurna Base Camp.',
+    highlights: [
+      'Sunrise panorama from Poon Hill (3,210 m)',
+      'Traditional stone villages including Chhomrong and Ghandruk',
+      'Amphitheater views inside Annapurna Sanctuary (4,130 m)',
+      'Natural riverside hot springs at Jhinu Danda',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 12,
+    transportation: 'Private ground vehicle between Pokhara and trailhead',
+    accommodation: 'Pokhara lakeside hotel (B&B) and trail teahouses',
+    meals: 'Breakfast in Pokhara; three daily trail meals during trek',
+    activities: ['Trekking', 'Sunrise Viewpoints', 'Hot Springs', 'Cultural Walks'],
+    galleryImages: [IMAGES.annapurna, IMAGES.mardi, IMAGES.pokhara],
+    relatedDestinationSlugs: ['annapurna-region', 'ghorepani-poon-hill', 'pokhara-phewa-valley'],
+    faqs: [
+      {
+        question: 'When are rhododendron blossoms brightest on this trail?',
+        answer: 'March and April typically bring the most vivid hillside blooms between Ulleri and Tadapani.',
+      },
+    ],
+  },
+  'pkg-poon-hill': {
+    packageCode: 'NHJ-TRK-103',
+    tourCategory: 'family-holiday',
+    shortDescription:
+      'A classic short Himalayan trek through Gurung stone villages leading to dawn views over Dhaulagiri and Annapurna.',
+    highlights: [
+      'Accessible 5-day pacing suited to first-time trekkers',
+      'Golden sunrise over Dhaulagiri and Annapurna from Poon Hill',
+      'Cultural afternoon in slate-roofed Ghandruk village',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 12,
+    transportation: 'Private overland transfers from and to Pokhara',
+    accommodation: 'Mountain teahouse lodges along the trail',
+    meals: 'Breakfast, lunch, and dinner on trek days',
+    activities: ['Trekking', 'Sunrise Photography', 'Village Walks'],
+    galleryImages: [IMAGES.mardi, IMAGES.annapurna, IMAGES.pokhara],
+    relatedDestinationSlugs: ['ghorepani-poon-hill', 'pokhara-phewa-valley', 'dhampus'],
+    faqs: [
+      {
+        question: 'Can children or older travelers walk this route?',
+        answer: 'Yes, with steady pacing and comfortable overnight stops, though there are sustained stone staircases near Ulleri.',
+      },
+    ],
+  },
+  'pkg-mardi-himal': {
+    packageCode: 'NHJ-TRK-104',
+    tourCategory: 'adventure',
+    shortDescription:
+      'An intimate ridgeline climb rising above cloud forests straight toward Machapuchare (Fishtail) and Annapurna.',
+    highlights: [
+      'Quiet mossy rhododendron ridge forests',
+      'High Camp alpine sunset above the cloud line',
+      'Close-up flank views of Machapuchare from Mardi Viewpoint',
+    ],
+    tourType: 'private',
+    minGroupSize: 1,
+    maxGroupSize: 10,
+    transportation: 'Private Pokhara transfers to Kande and from Siding',
+    accommodation: 'Simple ridge teahouses and village homestay',
+    meals: 'Three daily meals during trekking days',
+    activities: ['Trekking', 'Ridge Hiking', 'Photography'],
+    galleryImages: [IMAGES.mardi, IMAGES.annapurna, IMAGES.pokhara],
+    relatedDestinationSlugs: ['mardi-himal', 'pokhara-phewa-valley', 'dhampus'],
+    faqs: [
+      {
+        question: 'How basic are the lodges at High Camp?',
+        answer: 'Accommodation at High Camp is clean and rustic with shared bathrooms; packing a warm sleeping bag is recommended.',
+      },
+    ],
+  },
+  'pkg-langtang-valley': {
+    packageCode: 'NHJ-TRK-105',
+    tourCategory: 'group',
+    shortDescription:
+      'Overland-accessible Tamang heritage valley combining forest gorges, glacial meadows, and Kyanjin Gompa.',
+    highlights: [
+      'No domestic mountain flight required—direct road access from Kathmandu',
+      'Tamang heritage villages and carved mani walls',
+      'Optional acclimatization hike to Kyanjin Ri (4,773 m)',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 10,
+    transportation: 'Private jeep or overland vehicle Kathmandu – Syabrubesi return',
+    accommodation: 'Local teahouse lodges along Langtang valley',
+    meals: 'Three daily meals on trail days',
+    activities: ['Trekking', 'Monastery Visits', 'Cultural Walks'],
+    galleryImages: [IMAGES.langtang, IMAGES.mustang, IMAGES.everest],
+    relatedDestinationSlugs: ['langtang-valley', 'kyanjin-gompa', 'gosaikunda'],
+    faqs: [
+      {
+        question: 'How long is the drive from Kathmandu to Syabrubesi?',
+        answer: 'Depending on road and traffic conditions, the mountain drive usually takes between 6 and 8 hours.',
+      },
+    ],
+  },
+  'pkg-manaslu-circuit': {
+    packageCode: 'NHJ-TRK-106',
+    tourCategory: 'group',
+    shortDescription:
+      'Remote restricted-area circuit circling Mount Manaslu (8,163 m) via Nubri monasteries and Larkya La Pass.',
+    highlights: [
+      'Quiet trails through the Budhi Gandaki gorge and Nubri valley',
+      'Tibetan-influenced stone villages of Lho and Sama Gaon',
+      'High-altitude crossing of Larkya La Pass (5,106 m)',
+    ],
+    tourType: 'group',
+    minGroupSize: 2,
+    maxGroupSize: 8,
+    transportation: 'Overland 4WD jeep to trailhead and return from Dharapani',
+    accommodation: 'Basic-to-standard village teahouse lodges',
+    meals: 'Three daily meals throughout the circuit',
+    activities: ['Trekking', 'High-Altitude Passes', 'Monastery Visits'],
+    galleryImages: [IMAGES.manaslu, IMAGES.mustang, IMAGES.langtang],
+    relatedDestinationSlugs: ['manaslu-region', 'samagaun', 'larke-pass'],
+    faqs: [
+      {
+        question: 'Why is a minimum of two travelers required?',
+        answer: 'Under Nepal’s restricted-area permit rules for Manaslu, permits are issued for groups of at least two trekkers accompanied by a licensed guide.',
+      },
+    ],
+  },
+  'pkg-golden-triangle-nepal': {
+    packageCode: 'NHJ-TOR-201',
+    tourCategory: 'nepal-holiday',
+    shortDescription:
+      'Balanced introduction to Nepal linking Kathmandu heritage squares, lakeside Pokhara, and Chitwan wildlife.',
+    highlights: [
+      'Guided heritage walks across Patan, Bhaktapur, and Boudhanath',
+      'Sarangkot sunrise and quiet boat ride on Phewa Lake',
+      'Canoe drift and buffer-zone wildlife safari in Chitwan',
+    ],
+    tourType: 'both',
+    minGroupSize: 1,
+    maxGroupSize: 16,
+    transportation: 'Private air-conditioned vehicle and driver (domestic flights optional)',
+    accommodation: 'Standard 3–4 star hotels and full-board Chitwan lodge',
+    meals: 'Daily breakfast; full board during Chitwan National Park stay',
+    activities: ['Sightseeing', 'Cultural Walks', 'Boating', 'Wildlife Safari'],
+    galleryImages: [IMAGES.kathmandu, IMAGES.pokhara, IMAGES.chitwan],
+    relatedDestinationSlugs: ['kathmandu-valley', 'pokhara-phewa-valley', 'chitwan-national-park'],
+    faqs: [
+      {
+        question: 'Can domestic flights replace long overland drives?',
+        answer: 'Yes. Kathmandu–Pokhara–Bharatpur flight sectors can be quoted as optional upgrades upon inquiry.',
+      },
+    ],
+  },
+  'pkg-chitwan-safari': {
+    packageCode: 'NHJ-WLD-301',
+    tourCategory: 'wildlife-safari',
+    shortDescription:
+      'Unhurried lowland naturalist retreat featuring canoe drifts, buffer-zone safaris, and Tharu hospitality.',
+    highlights: [
+      'Dawn dugout canoe excursion along the Rapti River',
+      'Naturalist-guided jeep safari in grassland and sal forest habitats',
+      'Community visit to Tharu heritage homes and birding walks',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 8,
+    transportation: 'Local lodge transfers included; Kathmandu/Pokhara transport quoted on request',
+    accommodation: 'Eco-lodge in the Chitwan National Park buffer zone',
+    meals: 'Full board (breakfast, lunch, and dinner) during lodge stay',
+    activities: ['Wildlife Safari', 'Birdwatching', 'Canoeing', 'Cultural Walks'],
+    galleryImages: [IMAGES.chitwan, IMAGES.lumbini, IMAGES.janakpur],
+    relatedDestinationSlugs: ['chitwan-national-park', 'bardia-national-park'],
+    faqs: [
+      {
+        question: 'What is the best time of year for spotting wildlife?',
+        answer: 'Late winter and spring (February to April) offer lower elephant grass and clearer sightlines along riverbanks.',
+      },
+    ],
+  },
+  'pkg-pokhara-adventure': {
+    packageCode: 'NHJ-ADV-401',
+    tourCategory: 'adventure',
+    shortDescription:
+      'Active week pairing Trishuli River rafting, tandem paragliding above Phewa Lake, and Dhampus ridge hiking.',
+    highlights: [
+      'Class II–III white-water rafting run on the Trishuli River',
+      'Tandem paragliding flight from Sarangkot viewpoint',
+      'Scenic day hike to Dhampus village facing Machapuchare',
+    ],
+    tourType: 'both',
+    minGroupSize: 2,
+    maxGroupSize: 10,
+    transportation: 'Private overland vehicle between Kathmandu, Charaudi, and Pokhara',
+    accommodation: 'Comfortable lakeside hotel in Pokhara (B&B)',
+    meals: 'Daily breakfast plus rafting-day and hike-day lunches',
+    activities: ['Rafting', 'Paragliding', 'Day Hiking', 'Mountain Biking'],
+    galleryImages: [IMAGES.pokhara, IMAGES.mardi, IMAGES.annapurna],
+    relatedDestinationSlugs: ['sarangkot', 'pokhara-phewa-valley', 'dhampus'],
+    faqs: [
+      {
+        question: 'Do I need prior rafting or paragliding experience?',
+        answer: 'No prior experience is required. All activities are escorted by certified guides and tandem pilots with safety briefings.',
+      },
+    ],
+  },
+  'pkg-lumbini-pilgrimage': {
+    packageCode: 'NHJ-PIL-501',
+    tourCategory: 'pilgrimage',
+    shortDescription:
+      'Reflective journey uniting Kathmandu Valley sacred shrines, Namo Buddha monastery, and Lumbini’s Maya Devi Garden.',
+    highlights: [
+      'Early morning circumambulation around Boudhanath Stupa',
+      'Hilltop tranquility at Namo Buddha monastery',
+      'Maya Devi Temple, Ashokan Pillar, and international monastic zone in Lumbini',
+    ],
+    tourType: 'both',
+    minGroupSize: 1,
+    maxGroupSize: 20,
+    transportation: 'Private ground vehicle (optional Kathmandu–Bhairahawa flights)',
+    accommodation: 'Quiet, comfortable city and Lumbini heritage hotels',
+    meals: 'Daily breakfast at hotels',
+    activities: ['Pilgrimage', 'Heritage Walks', 'Meditation', 'Monastery Visits'],
+    galleryImages: [IMAGES.lumbini, IMAGES.kathmandu, IMAGES.janakpur],
+    relatedDestinationSlugs: ['lumbini-sacred-garden', 'boudhanath', 'pashupatinath'],
+    faqs: [
+      {
+        question: 'Can we add Janakpur or Muktinath to this route?',
+        answer: 'Yes. Both sites can be seamlessly appended as private pilgrimage extensions.',
+      },
+    ],
+  },
+  'pkg-bhutan-extension': {
+    packageCode: 'NHJ-INT-601',
+    tourCategory: 'international',
+    shortDescription:
+      'Cross-Himalayan cultural itinerary linking Kathmandu Valley with Paro, Thimphu, and Tiger’s Nest monastery.',
+    highlights: [
+      'Artisan heritage squares in Kathmandu, Patan, and Bhaktapur',
+      'Panoramic Himalayan flight into Paro valley',
+      'Guided forest ascent to Paro Taktsang (Tiger’s Nest)',
+    ],
+    tourType: 'private',
+    minGroupSize: 2,
+    maxGroupSize: 10,
+    transportation: 'Private vehicles in both Nepal and Bhutan; regional flights quoted separately',
+    accommodation: 'Boutique 3–4 star heritage hotels in Kathmandu, Thimphu, and Paro',
+    meals: 'Breakfast in Nepal; full board in Bhutan',
+    activities: ['Cultural Walks', 'Heritage Tours', 'Day Hiking', 'Photography'],
+    galleryImages: [IMAGES.lumbini, IMAGES.kathmandu, IMAGES.mustang],
+    relatedDestinationSlugs: ['kathmandu-valley', 'bhaktapur-durbar-square', 'boudhanath'],
+    faqs: [
+      {
+        question: 'Are Bhutan Sustainable Development Fees (SDF) included?',
+        answer: 'SDF tariffs and live regional airfares are verified and itemized separately in your confirmed quotation.',
+      },
+    ],
+  },
+};
+
+const EXTRA_CATEGORY_PACKAGES: TravelPackage[] = [
+  {
+    id: 'pkg-kathmandu-heritage-walk',
+    slug: 'kathmandu-valley-cultural-heritage-tour',
+    packageCode: 'NHJ-CUL-202',
+    title: 'Kathmandu Valley Living Heritage Tour',
+    category: 'tour',
+    tourCategory: 'cultural-heritage',
+    destinationSlug: 'kathmandu-valley',
+    region: 'Kathmandu · Patan · Bhaktapur',
+    shortDescription:
+      'Four unhurried days exploring carved Newar courtyards, pottery squares, artisan bronze workshops, and hilltop stupas.',
+    overview:
+      'Focused exclusively on the cultural wealth of Kathmandu Valley, this itinerary avoids rushed transfers in favor of early-morning courtyard walks, artisan studio visits, and locally guided historical context across all three former royal cities.',
+    highlights: [
+      'Early morning walk through Patan Durbar Square and Golden Temple',
+      'Pottery Square and woodcarving lanes in Bhaktapur',
+      'Evening lamp lighting around Boudhanath Stupa',
+      'Guided visits to Swayambhunath and Changunarayan hilltop temple',
+    ],
+    durationDays: 4,
+    durationNights: 3,
+    difficulty: 'Not Applicable',
+    maxAltitudeM: 1550,
+    groupSize: '1 – 12 Travelers',
+    minGroupSize: 1,
+    maxGroupSize: 12,
+    tourType: 'private',
+    bestSeason: 'Oct–Apr',
+    departureDates: [],
+    indicativePriceNpr: 42000,
+    priceCurrency: 'NPR',
+    priceVerified: false,
+    priceNote: 'Indicative planning estimate only — confirmed upon inquiry.',
+    availabilityStatus: 'on_request',
+    availabilityVerified: false,
+    transportation: 'Private air-conditioned car or van with driver',
+    accommodation: 'Boutique courtyard hotel in Kathmandu or Patan',
+    meals: 'Daily breakfast at hotel',
+    activities: ['Heritage Tours', 'Cultural Walks', 'Photography', 'Artisan Visits'],
+    inclusions: [
+      'Private airport transfers and daily valley vehicle',
+      'Licensed local cultural historian guide',
+      '3 nights boutique accommodation with breakfast',
+      'Heritage square entrance fees',
+    ],
+    exclusions: [
+      'International airfare, Nepal visa, and travel insurance',
+      'Lunches, dinners, and personal shopping',
+    ],
+    bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+    cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+    itinerary: [
+      { day: 1, title: 'Arrive in Kathmandu & Evening Stupa Walk', description: 'Airport transfer and calm sunset circumambulation around Boudhanath.', altitudeM: 1400, accommodation: 'Boutique hotel', meals: 'None' },
+      { day: 2, title: 'Kathmandu & Swayambhunath', description: 'Morning visit to hilltop Swayambhunath followed by Kathmandu Durbar Square and backstreet shrines.', altitudeM: 1400, accommodation: 'Boutique hotel', meals: 'B' },
+      { day: 3, title: 'Patan & Bhaktapur Craft Heritage', description: 'Explore Patan’s museum courtyards, bronze artisans, and Bhaktapur’s quiet brick squares.', altitudeM: 1400, accommodation: 'Boutique hotel', meals: 'B' },
+      { day: 4, title: 'Changunarayan Morning & Departure', description: 'Ridge visit to ancient Changunarayan temple before onward airport transfer.', altitudeM: 1550, accommodation: 'None', meals: 'B' },
+    ],
+    routePoints: [
+      { name: 'Kathmandu', lat: 27.7172, lng: 85.324, elevationM: 1400, note: 'Historic capital' },
+      { name: 'Patan', lat: 27.6727, lng: 85.3253, elevationM: 1350, note: 'Artisan city' },
+      { name: 'Bhaktapur', lat: 27.671, lng: 85.4298, elevationM: 1401, note: 'Living medieval town' },
+    ],
+    imageUrl: IMAGES.kathmandu,
+    galleryImages: [IMAGES.kathmandu, IMAGES.lumbini, IMAGES.janakpur],
+    relatedDestinationSlugs: ['kathmandu-valley', 'patan-durbar-square', 'bhaktapur-durbar-square', 'boudhanath'],
+    faqs: [
+      {
+        question: 'Is modest attire required at temples?',
+        answer: 'Yes. Covering shoulders and knees and removing shoes where posted helps show respect at active Hindu and Buddhist shrines.',
+      },
+    ],
+    featured: false,
+    published: true,
+    archived: false,
+  },
+  {
+    id: 'pkg-pokhara-honeymoon',
+    slug: 'pokhara-sarangkot-honeymoon-escape',
+    packageCode: 'NHJ-HON-203',
+    title: 'Pokhara Lakeside & Sarangkot Honeymoon',
+    category: 'tour',
+    tourCategory: 'honeymoon',
+    destinationSlug: 'pokhara-phewa-valley',
+    region: 'Pokhara · Begnas · Sarangkot',
+    shortDescription:
+      'A private 5-day retreat for couples pairing serene lake mornings, boutique hillside views, and gentle walks.',
+    overview:
+      'Crafted for couples seeking quiet landscapes and unhurried days rather than tight sightseeing checklists. Spend mornings watching Annapurna reflections from Begnas and Phewa Lakes, enjoy private ridge sunrises at Sarangkot, and stay in serene boutique properties.',
+    highlights: [
+      'Private sunrise terrace over Annapurna and Machapuchare',
+      'Unhurried wooden boat crossing on Phewa Lake and Begnas Lake',
+      'Candlelit hillside dinner option overlooking Pokhara valley',
+      'Gentle afternoon walk to World Peace Pagoda',
+    ],
+    durationDays: 5,
+    durationNights: 4,
+    difficulty: 'Not Applicable',
+    maxAltitudeM: 1600,
+    groupSize: '2 Travelers (Private)',
+    minGroupSize: 2,
+    maxGroupSize: 2,
+    tourType: 'private',
+    bestSeason: 'Sep–Apr',
+    departureDates: [],
+    indicativePriceNpr: 92000,
+    priceCurrency: 'NPR',
+    priceVerified: false,
+    priceNote: 'Indicative per-couple/person tier verified once hotel category is selected.',
+    availabilityStatus: 'on_request',
+    availabilityVerified: false,
+    transportation: 'Private chauffeured sedan or SUV (flights optional)',
+    accommodation: 'Boutique lakeside & ridge resort rooms',
+    meals: 'Daily breakfast; optional private dinner upgrades',
+    activities: ['Boating', 'Sunrise Viewpoints', 'Relaxation', 'Gentle Walks'],
+    inclusions: [
+      'Private transfers throughout Pokhara and Sarangkot',
+      '4 nights boutique room accommodation with daily breakfast',
+      'Private wooden boat trip across Phewa Lake',
+    ],
+    exclusions: [
+      'Domestic flights to/from Pokhara (optional add-on)',
+      'Personal spa treatments, lunches, and dinners',
+    ],
+    bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+    cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+    itinerary: [
+      { day: 1, title: 'Arrive in Pokhara', description: 'Private transfer to your lakeside retreat and quiet sunset along the promenade.', altitudeM: 822, accommodation: 'Boutique lakeside hotel', meals: 'None' },
+      { day: 2, title: 'Phewa Lake & Peace Pagoda', description: 'Morning boat crossing and gentle forest walk up to the World Peace Pagoda.', altitudeM: 1100, accommodation: 'Boutique lakeside hotel', meals: 'B' },
+      { day: 3, title: 'Begnas Lake Retreat Day', description: 'Unhurried scenic drive to quiet Begnas Lake for boating and countryside lunch.', altitudeM: 650, accommodation: 'Boutique lakeside hotel', meals: 'B' },
+      { day: 4, title: 'Transfer to Sarangkot Ridge', description: 'Check into a ridge-top sanctuary overlooking the Annapurna massif.', altitudeM: 1600, accommodation: 'Hillside ridge resort', meals: 'B' },
+      { day: 5, title: 'Sunrise & Departure', description: 'Early morning mountain light followed by airport or onward transfer.', altitudeM: 822, accommodation: 'None', meals: 'B' },
+    ],
+    routePoints: [
+      { name: 'Phewa Lake', lat: 28.2096, lng: 83.9856, elevationM: 822, note: 'Lakeside stay' },
+      { name: 'Begnas Lake', lat: 28.1753, lng: 84.0981, elevationM: 650, note: 'Quiet lake day' },
+      { name: 'Sarangkot', lat: 28.2439, lng: 83.9486, elevationM: 1600, note: 'Sunrise ridge' },
+    ],
+    imageUrl: IMAGES.pokhara,
+    galleryImages: [IMAGES.pokhara, IMAGES.mardi, IMAGES.annapurna],
+    relatedDestinationSlugs: ['pokhara-phewa-valley', 'sarangkot', 'begnas-lake', 'world-peace-pagoda'],
+    faqs: [
+      {
+        question: 'Can we combine this honeymoon with Chitwan wildlife?',
+        answer: 'Yes—2 or 3 nights at a private riverside lodge in Chitwan pair easily with Pokhara.',
+      },
+    ],
+    featured: false,
+    published: true,
+    archived: false,
+  },
+  {
+    id: 'pkg-luxury-nepal-collection',
+    slug: 'nepal-luxury-boutique-collection',
+    packageCode: 'NHJ-LUX-204',
+    title: 'Nepal Luxury Heritage & Mountain Collection',
+    category: 'tour',
+    tourCategory: 'luxury',
+    destinationSlug: 'upper-mustang',
+    region: 'Kathmandu · Pokhara · Chitwan',
+    shortDescription:
+      'Refined private journey staying in heritage mansions and eco-lodges with seamless domestic flight links.',
+    overview:
+      'Designed for travelers who value restored architecture, attentive private guiding, and unhurried logistics. Combines Kathmandu’s historic courtyard sanctuaries, private Himalayan ridge vistas near Pokhara, and luxury riverside conservation lodging in Chitwan.',
+    highlights: [
+      'Private domestic flight links minimizing mountain road hours',
+      'Curated boutique heritage hotels and luxury safari lodges',
+      'Dedicated cultural historian and naturalist guides',
+      'Optional scenic helicopter excursion upon verified weather & request',
+    ],
+    durationDays: 9,
+    durationNights: 8,
+    difficulty: 'Not Applicable',
+    maxAltitudeM: 1650,
+    groupSize: 'Private (2 – 6 Travelers)',
+    minGroupSize: 2,
+    maxGroupSize: 6,
+    tourType: 'private',
+    bestSeason: 'Oct–Apr',
+    departureDates: [],
+    indicativePriceNpr: 390000,
+    priceCurrency: 'NPR',
+    priceVerified: false,
+    priceNote: 'Indicative tier only — exact boutique room availability quoted on inquiry.',
+    availabilityStatus: 'on_request',
+    availabilityVerified: false,
+    transportation: 'Private luxury SUV transfers and domestic flight sectors',
+    accommodation: '5-star heritage & boutique luxury properties',
+    meals: 'Daily breakfast; full board during Chitwan sanctuary stay',
+    activities: ['Heritage Tours', 'Wildlife Safari', 'Fine Dining', 'Private Excursions'],
+    inclusions: [
+      'Private airport VIP meet-and-assist coordination',
+      'Private SUV transfers and scheduled domestic flights',
+      '8 nights boutique/luxury accommodation',
+      'Private guides and monument/park entry permits',
+    ],
+    exclusions: [
+      'International flights, travel insurance, and optional helicopter charters',
+      'Alcoholic beverages and personal expenses',
+    ],
+    bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+    cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+    itinerary: [
+      { day: 1, title: 'Arrive Kathmandu', description: 'Private transfer to a restored Newar heritage hotel.', altitudeM: 1400, accommodation: 'Heritage luxury hotel', meals: 'None' },
+      { day: 2, title: 'Private Kathmandu Valley Heritage', description: 'Guided architectural walk through Patan and evening Boudhanath visit.', altitudeM: 1400, accommodation: 'Heritage luxury hotel', meals: 'B' },
+      { day: 3, title: 'Bhaktapur & Artisan Lunch', description: 'Slow exploration of Bhaktapur courtyards and traditional woodcarving studio.', altitudeM: 1400, accommodation: 'Heritage luxury hotel', meals: 'B' },
+      { day: 4, title: 'Fly to Pokhara Sanctuary', description: 'Short Himalayan flight to lakeside luxury accommodation.', altitudeM: 822, accommodation: 'Luxury Pokhara lodge', meals: 'B' },
+      { day: 5, title: 'Sarangkot & Gentle Ridge Walk', description: 'Private sunrise viewpoint and relaxing afternoon by the lake.', altitudeM: 1600, accommodation: 'Luxury Pokhara lodge', meals: 'B' },
+      { day: 6, title: 'Fly to Chitwan Reserve', description: 'Scenic flight to Bharatpur and transfer to riverside safari lodge.', altitudeM: 150, accommodation: 'Luxury eco-lodge', meals: 'B, L, D' },
+      { day: 7, title: 'Private Wildlife Safari', description: 'Dedicated naturalist jeep safari and private wooden canoe drift.', altitudeM: 150, accommodation: 'Luxury eco-lodge', meals: 'B, L, D' },
+      { day: 8, title: 'Return Flight to Kathmandu', description: 'Unhurried farewell afternoon in Kathmandu.', altitudeM: 1400, accommodation: 'Heritage luxury hotel', meals: 'B' },
+      { day: 9, title: 'Departure', description: 'Private transfer to Tribhuvan International Airport.', altitudeM: 1400, accommodation: 'None', meals: 'B' },
+    ],
+    routePoints: [
+      { name: 'Kathmandu', lat: 27.7172, lng: 85.324, elevationM: 1400, note: 'Heritage stays' },
+      { name: 'Pokhara', lat: 28.2096, lng: 83.9856, elevationM: 822, note: 'Himalayan views' },
+      { name: 'Chitwan', lat: 27.5291, lng: 84.3542, elevationM: 150, note: 'Luxury safari lodge' },
+    ],
+    imageUrl: IMAGES.mustang,
+    galleryImages: [IMAGES.mustang, IMAGES.pokhara, IMAGES.chitwan],
+    relatedDestinationSlugs: ['kathmandu-valley', 'pokhara-phewa-valley', 'chitwan-national-park'],
+    faqs: [
+      {
+        question: 'Can we substitute Upper Mustang into this itinerary?',
+        answer: 'Yes—Upper Mustang boutique lodge extensions are available seasonally with restricted-area permits.',
+      },
+    ],
+    featured: false,
+    published: true,
+    archived: false,
+  },
+  {
+    id: 'pkg-spiritual-wellness-retreat',
+    slug: 'nepal-spiritual-wellness-monastery-retreat',
+    packageCode: 'NHJ-WEL-502',
+    title: 'Himalayan Mindfulness & Monastery Retreat',
+    category: 'pilgrimage',
+    tourCategory: 'spiritual-wellness',
+    destinationSlug: 'lumbini-sacred-garden',
+    region: 'Namo Buddha · Boudhanath · Pokhara',
+    shortDescription:
+      'A restorative 6-day rhythm of morning stillness, hilltop monastery stays, gentle forest walks, and lakeside rest.',
+    overview:
+      'Designed for travelers seeking quiet restoration rather than packed schedules. Spend mornings near Buddhist monasteries east of Kathmandu Valley, join gentle ridge walks around Dhampus, and conclude with unhurried stillness overlooking Phewa Lake.',
+    highlights: [
+      'Two serene nights beside the Namo Buddha hillside ridge',
+      'Early morning walking meditation around Boudhanath Stupa',
+      'Gentle forest trail walk near Pokhara and Begnas Lake',
+      'Vegetarian-friendly dining options throughout',
+    ],
+    durationDays: 6,
+    durationNights: 5,
+    difficulty: 'Easy',
+    maxAltitudeM: 1750,
+    groupSize: '1 – 10 Travelers',
+    minGroupSize: 1,
+    maxGroupSize: 10,
+    tourType: 'both',
+    bestSeason: 'Year-round (best Sep–May)',
+    departureDates: [],
+    indicativePriceNpr: 74000,
+    priceCurrency: 'NPR',
+    priceVerified: false,
+    priceNote: 'Indicative estimate — optional guided yoga/meditation facilitators arranged on request.',
+    availabilityStatus: 'on_request',
+    availabilityVerified: false,
+    transportation: 'Private quiet vehicle transfers',
+    accommodation: 'Guesthouse near Namo Buddha & calm lakeside hotel',
+    meals: 'Daily breakfast; optional wholesome vegetarian half-board',
+    activities: ['Meditation', 'Monastery Visits', 'Gentle Walks', 'Wellness'],
+    inclusions: [
+      'Private valley and hillside transfers',
+      '5 nights peaceful accommodation with breakfast',
+      'Cultural guide for Boudhanath and Namo Buddha visits',
+    ],
+    exclusions: [
+      'Personal donations, flights, and travel insurance',
+    ],
+    bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+    cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+    itinerary: [
+      { day: 1, title: 'Arrive Kathmandu & Evening Stillness', description: 'Transfer to a calm boutique hotel near Boudhanath Stupa.', altitudeM: 1400, accommodation: 'Calm city hotel', meals: 'None' },
+      { day: 2, title: 'Drive to Namo Buddha Ridge', description: 'Morning stupa walk followed by a scenic hillside drive east of the valley.', altitudeM: 1750, accommodation: 'Hillside retreat lodge', meals: 'B' },
+      { day: 3, title: 'Monastery Quiet Day', description: 'Unhurried morning chants, forest trail walks, and Himalayan horizon views.', altitudeM: 1750, accommodation: 'Hillside retreat lodge', meals: 'B' },
+      { day: 4, title: 'Travel to Pokhara', description: 'Overland drive or optional flight to serene lakeside accommodation.', altitudeM: 822, accommodation: 'Lakeside hotel', meals: 'B' },
+      { day: 5, title: 'Gentle Forest Walk & Lake Evening', description: 'Quiet morning walk across the ridge to World Peace Pagoda.', altitudeM: 1100, accommodation: 'Lakeside hotel', meals: 'B' },
+      { day: 6, title: 'Return & Departure', description: 'Transfer back to Kathmandu for onward travel.', altitudeM: 1400, accommodation: 'None', meals: 'B' },
+    ],
+    routePoints: [
+      { name: 'Boudhanath', lat: 27.7215, lng: 85.362, elevationM: 1350, note: 'Stupa sanctuary' },
+      { name: 'Namo Buddha', lat: 27.5715, lng: 85.5819, elevationM: 1750, note: 'Hilltop monastery' },
+      { name: 'Pokhara', lat: 28.2096, lng: 83.9856, elevationM: 822, note: 'Lakeside rest' },
+    ],
+    imageUrl: IMAGES.lumbini,
+    galleryImages: [IMAGES.lumbini, IMAGES.pokhara, IMAGES.langtang],
+    relatedDestinationSlugs: ['boudhanath', 'lumbini-sacred-garden', 'begnas-lake'],
+    faqs: [
+      {
+        question: 'Can meals be fully vegetarian or vegan?',
+        answer: 'Yes—fresh local Dal Bhat, seasonal vegetables, and plant-based meals are widely available throughout.',
+      },
+    ],
+    featured: false,
+    published: true,
+    archived: false,
+  },
+  {
+    id: 'pkg-customized-nepal-bespoke',
+    slug: 'tailor-made-nepal-journey',
+    packageCode: 'NHJ-CUS-701',
+    title: 'Tailor-Made Private Nepal Journey',
+    category: 'tour',
+    tourCategory: 'customized',
+    destinationSlug: 'kathmandu-valley',
+    region: 'Custom Multi-Region · Nepal',
+    shortDescription:
+      'A flexible blank-canvas itinerary crafted around your exact travel dates, pace, comfort level, and interests.',
+    overview:
+      'Whether combining a short Annapurna ridge walk with Chitwan wildlife, visiting ancestral temples in Janakpur, or planning a multi-generational family reunion, our coordinators design a verified day-by-day proposal from scratch.',
+    highlights: [
+      'Choose any combination of culture, trekking, wildlife, or pilgrimage',
+      'Flexible travel duration from 4 days to 3+ weeks',
+      'Dedicated private vehicle, driver, and language-matched guide options',
+      'Honest itemized NPR quotation once preferences are confirmed',
+    ],
+    durationDays: 7,
+    durationNights: 6,
+    difficulty: 'Not Applicable',
+    maxAltitudeM: 2500,
+    groupSize: '1 – 24 Travelers',
+    minGroupSize: 1,
+    maxGroupSize: 24,
+    tourType: 'private',
+    bestSeason: 'Year-round',
+    departureDates: [],
+    indicativePriceNpr: 0,
+    priceCurrency: 'NPR',
+    priceVerified: false,
+    priceNote: 'Custom-quoted strictly after reviewing your dates, route, and hotel tier.',
+    availabilityStatus: 'on_request',
+    availabilityVerified: false,
+    transportation: 'Customized (private SUV, van, coach, or domestic flights)',
+    accommodation: 'Tailored from guesthouses to boutique heritage properties',
+    meals: 'Flexible according to selected regions and lodges',
+    activities: ['Cultural Walks', 'Trekking', 'Wildlife Safari', 'Pilgrimage', 'Photography'],
+    inclusions: [
+      'Personalized itinerary consultation & route pacing review',
+      'Transparent itemized quotation prior to confirmation',
+    ],
+    exclusions: [
+      'Quoted individually per selected services',
+    ],
+    bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+    cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+    itinerary: [
+      { day: 1, title: 'Discovery Brief & Route Drafting', description: 'Share preferred regions, group ages, fitness level, and arrival window.', altitudeM: 1400, accommodation: 'Tailored', meals: 'Flexible' },
+      { day: 2, title: 'Proposed Itinerary & Permit Check', description: 'Receive a day-by-day proposal matching seasonal conditions and flight options.', altitudeM: 1400, accommodation: 'Tailored', meals: 'Flexible' },
+      { day: 3, title: 'Verified Quotation & Refinements', description: 'Adjust lodge tiers, pacing, or extensions before confirming.', altitudeM: 1400, accommodation: 'Tailored', meals: 'Flexible' },
+    ],
+    routePoints: [
+      { name: 'Kathmandu', lat: 27.7172, lng: 85.324, elevationM: 1400, note: 'Gateway' },
+      { name: 'Pokhara', lat: 28.2096, lng: 83.9856, elevationM: 822, note: 'Optional hub' },
+      { name: 'Chitwan', lat: 27.5291, lng: 84.3542, elevationM: 150, note: 'Optional wildlife' },
+    ],
+    imageUrl: IMAGES.janakpur,
+    galleryImages: [IMAGES.everest, IMAGES.kathmandu, IMAGES.pokhara, IMAGES.chitwan],
+    relatedDestinationSlugs: ['kathmandu-valley', 'pokhara-phewa-valley', 'chitwan-national-park', 'lumbini-sacred-garden'],
+    faqs: [
+      {
+        question: 'How quickly will I receive a custom proposal?',
+        answer: 'Our planning desk responds to custom inquiries with initial routing advice and indicative pricing after checking seasonal availability.',
+      },
+    ],
+    featured: false,
+    published: true,
+    archived: false,
+  },
+];
+
+export const COMPLETE_PACKAGES_CATALOG: TravelPackage[] = [
+  ...DEFAULT_PACKAGES.map((pkg) => {
+    const enrich = ENRICHMENTS[pkg.id];
+    const trekEnrich = TREKKING_ENRICHMENTS[pkg.id];
+    return {
+      ...pkg,
+      packageCode: enrich?.packageCode ?? `NHJ-${pkg.id.slice(-3).toUpperCase()}`,
+      tourCategory: enrich?.tourCategory ?? (pkg.category === 'trekking' ? 'adventure' : pkg.category),
+      shortDescription: enrich?.shortDescription ?? pkg.overview?.slice(0, 160),
+      highlights: enrich?.highlights ?? [],
+      durationNights: Math.max(0, pkg.durationDays - 1),
+      tourType: enrich?.tourType ?? 'both',
+      minGroupSize: enrich?.minGroupSize ?? 2,
+      maxGroupSize: enrich?.maxGroupSize ?? 12,
+      departureDates: [],
+      priceCurrency: 'NPR' as const,
+      priceVerified: false,
+      availabilityStatus: 'on_request' as const,
+      availabilityVerified: false,
+      transportation: enrich?.transportation ?? 'Private vehicle or domestic flight coordinated on inquiry',
+      accommodation: enrich?.accommodation ?? 'Verified local hotels or teahouse lodges',
+      meals: enrich?.meals ?? 'As noted in day-by-day itinerary',
+      activities: enrich?.activities ?? [],
+      bookingConditions: DEFAULT_BOOKING_CONDITIONS,
+      cancellationPolicy: DEFAULT_CANCELLATION_POLICY,
+      galleryImages: enrich?.galleryImages ?? (pkg.imageUrl ? [pkg.imageUrl] : []),
+      relatedDestinationSlugs: enrich?.relatedDestinationSlugs ?? (pkg.destinationSlug ? [pkg.destinationSlug] : []),
+      faqs: enrich?.faqs ?? [],
+      ...(trekEnrich ?? {}),
+      archived: false,
+    };
+  }),
+  ...EXTRA_TREKKING_PACKAGES,
+  ...EXTRA_CATEGORY_PACKAGES,
+];

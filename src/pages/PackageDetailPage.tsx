@@ -1,0 +1,870 @@
+import React, { useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Calendar,
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  Minus,
+  Share2,
+  ShieldAlert,
+  Star,
+  X,
+} from 'lucide-react';
+import { useApp } from '../context/AppContext';
+import { formatIndicativePrice } from '../lib/currency';
+import { exportItineraryToPdf } from '../lib/itineraryPdf';
+import { getPackageCategoryName } from '../data/packageCategories';
+import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
+import { Breadcrumbs } from '../components/Breadcrumbs';
+import { SafeImage } from '../components/SafeImage';
+import { RouteMap } from '../components/RouteMap';
+import { InquiryForm } from '../components/InquiryForm';
+import { PackageCard } from '../components/PackageCard';
+import { ItineraryTimeline } from '../components/ItineraryTimeline';
+
+export function PackageDetailPage() {
+  const { slug } = useParams();
+  const { packages, itineraries, packageCategories, destinations, approvedReviews, currency, settings, t } = useApp();
+  const pkg = packages.find((p) => p.slug === slug);
+  const [openFaq, setOpenFaq] = useState<number>(0);
+  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [showInquiry, setShowInquiry] = useState(false);
+  const [copiedShare, setCopiedShare] = useState(false);
+
+  const gallery = useMemo(() => {
+    if (!pkg) return [];
+    const list: string[] = [];
+    if (pkg.imageUrl) list.push(pkg.imageUrl);
+    for (const img of pkg.galleryImages ?? []) {
+      if (img && !list.includes(img)) list.push(img);
+    }
+    return list;
+  }, [pkg]);
+
+  const relatedDestinations = useMemo(() => {
+    if (!pkg) return [];
+    const slugs = new Set<string>(pkg.relatedDestinationSlugs ?? []);
+    if (pkg.destinationSlug) slugs.add(pkg.destinationSlug);
+    return destinations.filter((d) => slugs.has(d.slug)).slice(0, 6);
+  }, [pkg, destinations]);
+
+  const relatedPackages = useMemo(() => {
+    if (!pkg) return [];
+    return packages
+      .filter((p) => p.id !== pkg.id && (p.tourCategory === pkg.tourCategory || p.category === pkg.category))
+      .slice(0, 3);
+  }, [pkg, packages]);
+
+  const matchingReviews = useMemo(() => {
+    if (!pkg) return [];
+    const needle = pkg.title.toLowerCase();
+    return approvedReviews.filter((r) => {
+      const rt = r.tripTitle.toLowerCase();
+      return rt.includes(needle) || needle.includes(rt) || rt.includes(pkg.slug.replace(/-/g, ' '));
+    });
+  }, [pkg, approvedReviews]);
+
+  const origin = (settings.siteCanonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
+  const crumbs = useMemo(
+    () => [
+      { label: t('breadcrumbs.home'), to: '/' },
+      {
+        label: pkg?.category === 'trekking' ? t('breadcrumbs.trekking') : t('breadcrumbs.tourPackages'),
+        to: pkg?.category === 'trekking' ? '/trekking' : '/tour-packages',
+      },
+      ...(pkg ? [{ label: pkg.title }] : []),
+    ],
+    [pkg, t],
+  );
+
+  usePageSeo({
+    title: pkg ? pkg.title : t('meta.packageNotFound.title'),
+    description: pkg?.shortDescription ?? pkg?.overview ?? t('meta.packageNotFound.description'),
+    brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: pkg?.imageUrl || settings.seoDefaultImage,
+    jsonLd: pkg && origin ? buildBreadcrumbJsonLd(crumbs, origin) : undefined,
+  });
+
+  if (!pkg) {
+    return (
+      <main className="max-w-4xl mx-auto px-6 py-24 text-center space-y-4">
+        <h1 className="font-display text-3xl text-[#1A3C2F]">{t('packages.detail.notFound')}</h1>
+        <Link to="/tour-packages" className="text-sm text-[#1E4D6B] underline underline-offset-4">
+          {t('packages.detail.browseAll')}
+        </Link>
+      </main>
+    );
+  }
+
+  const backLabel =
+    pkg.category === 'trekking'
+      ? t('packages.detail.trekkingLabel')
+      : t('packages.detail.packagesLabel');
+  const categoryName = getPackageCategoryName(pkg.tourCategory, packageCategories);
+  const nights = pkg.durationNights ?? Math.max(0, pkg.durationDays - 1);
+  const hasVerifiedPrice = Boolean(pkg.priceVerified && pkg.indicativePriceNpr > 0);
+  const verifiedDepartures = pkg.availabilityVerified ? (pkg.departureDates ?? []).filter(Boolean) : [];
+  const groupRangeLabel =
+    pkg.minGroupSize || pkg.maxGroupSize
+      ? t('packages.detail.minMaxGroup', { min: pkg.minGroupSize ?? 1, max: pkg.maxGroupSize ?? 12 })
+      : (pkg.groupSize ?? t('common.flexible'));
+
+  const linkedItinerary = itineraries.find(
+    (it) => it.published && (it.packageId === pkg.id || it.packageSlug === pkg.slug),
+  );
+  const displayItineraryDays =
+    linkedItinerary && linkedItinerary.days.length > 0
+      ? linkedItinerary.days
+      : (pkg.itinerary ?? []);
+
+  const handleExportPdf = () => {
+    exportItineraryToPdf({
+      title: linkedItinerary?.title ?? pkg.title,
+      subtitle: linkedItinerary?.subtitle ?? pkg.shortDescription,
+      region: linkedItinerary?.region ?? pkg.region,
+      overview: linkedItinerary?.overview ?? pkg.overview,
+      days: displayItineraryDays,
+      dataVerified: linkedItinerary?.dataVerified ?? false,
+      verificationNote: linkedItinerary?.verificationNote,
+      settings,
+    });
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!linkedItinerary) return;
+    const url = `${window.location.origin}/itineraries/${linkedItinerary.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopiedShare(true);
+    setTimeout(() => setCopiedShare(false), 2500);
+  };
+
+  return (
+    <main>
+      {/* Package Hero */}
+      <section className="relative min-h-[380px] py-12 bg-[#122920] flex items-end overflow-hidden">
+        <div className="absolute inset-0">
+          <SafeImage
+            src={pkg.imageUrl}
+            alt={pkg.title}
+            loading="eager"
+            fetchPriority="high"
+            className="w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#122920]/90 via-[#122920]/40 to-transparent" />
+        </div>
+        <div className="relative z-10 max-w-7xl mx-auto w-full px-6 sm:px-8 pt-24 pb-2 text-white">
+          <div className="mb-3 [&_nav]:text-[#F5F2EC]/80 [&_span]:text-white [&_a:hover]:text-white [&_svg]:text-[#F5F2EC]/60">
+            <Breadcrumbs items={crumbs} />
+          </div>
+          <Link
+            to={pkg.category === 'trekking' ? '/trekking' : '/tour-packages'}
+            className="inline-flex items-center gap-1.5 text-xs text-[#F5F2EC]/80 hover:text-white mb-4"
+          >
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            {t('packages.detail.backTo', { section: backLabel })}
+          </Link>
+          <p className="text-sm text-[#F5F2EC]/85 mb-2 flex flex-wrap gap-x-2 gap-y-1">
+            {categoryName && <span>{categoryName}</span>}
+            {categoryName && <span aria-hidden="true">·</span>}
+            <span>{pkg.region}</span>
+            {pkg.packageCode && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono text-xs self-center">
+                  {t('packages.detail.packageCode', { code: pkg.packageCode })}
+                </span>
+              </>
+            )}
+          </p>
+          <h1 className="font-display text-3xl sm:text-5xl tracking-tight max-w-3xl">
+            {pkg.title}
+          </h1>
+          {pkg.shortDescription && (
+            <p className="mt-3 text-sm sm:text-base text-[#F5F2EC]/90 max-w-2xl leading-relaxed">
+              {pkg.shortDescription}
+            </p>
+          )}
+        </div>
+      </section>
+
+      {/* Main Content */}
+      <section className="max-w-7xl mx-auto px-6 sm:px-8 py-14 grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="lg:col-span-8 space-y-12">
+          {/* Quick Specs Row */}
+          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-6 pb-8 border-b border-[#1C201E]/10">
+            <div>
+              <dt className="text-xs text-[#5A625D] mb-1">{t('common.duration')}</dt>
+              <dd className="text-base font-semibold text-[#1A3C2F] tabular-nums">
+                {t('packages.durationDaysNights', { days: pkg.durationDays, nights })}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#5A625D] mb-1">{t('common.difficulty')}</dt>
+              <dd className="text-base font-semibold text-[#1A3C2F]">
+                {t(`common.difficulties.${pkg.difficulty}`)}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#5A625D] mb-1">{t('common.maxAltitude')}</dt>
+              <dd className="text-base font-semibold text-[#1A3C2F] tabular-nums">
+                {pkg.maxAltitudeM
+                  ? t('common.elevationMeters', { value: pkg.maxAltitudeM.toLocaleString() })
+                  : t('common.lowland')}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[#5A625D] mb-1">{t('common.bestSeason')}</dt>
+              <dd className="text-base font-semibold text-[#1A3C2F]">
+                {pkg.bestSeason ?? t('destinations.detail.defaultSeason')}
+              </dd>
+            </div>
+          </dl>
+
+          {/* High-Altitude Trekking Safety Disclaimer */}
+          {pkg.category === 'trekking' && (
+            <div className="bg-[#F5F2EC] border border-[#1C201E]/12 p-5 flex items-start gap-3.5">
+              <ShieldAlert className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1 text-sm">
+                <p className="font-semibold text-[#1A3C2F]">
+                  {t('packages.detail.trekSpecs.safetyDisclaimerTitle')}
+                </p>
+                <p className="text-[#5A625D] leading-relaxed">
+                  {t('packages.detail.trekSpecs.safetyDisclaimerBody')}
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Image Gallery */}
+          {gallery.length > 1 && (
+            <div className="space-y-4">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.gallery')}
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {gallery.map((src, idx) => (
+                  <button
+                    key={`${src}-${idx}`}
+                    type="button"
+                    onClick={() => setLightboxIdx(idx)}
+                    className={`group relative overflow-hidden bg-[#EAE4D9] cursor-pointer text-left ${
+                      idx === 0 ? 'sm:col-span-2 aspect-[16/10]' : 'aspect-[4/3] sm:aspect-auto'
+                    }`}
+                  >
+                    <SafeImage
+                      src={src}
+                      alt={t('packages.detail.galleryAlt', { title: pkg.title, index: idx + 1 })}
+                      className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Overview */}
+          <div>
+            <h2 className="font-display text-2xl text-[#1A3C2F] mb-3">
+              {t('packages.detail.overview')}
+            </h2>
+            <p className="text-base text-[#1C201E]/90 leading-relaxed whitespace-pre-line">
+              {pkg.overview}
+            </p>
+          </div>
+
+          {/* Tour Highlights */}
+          {pkg.highlights && pkg.highlights.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.highlights')}
+              </h2>
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#1C201E]">
+                {pkg.highlights.map((item) => (
+                  <li key={item} className="flex items-start gap-2.5 bg-[#F5F2EC]/70 p-4">
+                    <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span className="leading-relaxed">{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Package Information Grid */}
+          <div className="space-y-4">
+            <h2 className="font-display text-2xl text-[#1A3C2F]">
+              {t('packages.detail.packageInfo')}
+            </h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 border-t border-b border-[#1C201E]/10 py-6 text-sm">
+              {pkg.tourType && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.tourType')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{t(`common.tourTypes.${pkg.tourType}`)}</dd>
+                </div>
+              )}
+              <div>
+                <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.groupSize')}</dt>
+                <dd className="text-[#1C201E] font-medium tabular-nums">{groupRangeLabel}</dd>
+              </div>
+              {pkg.transportation && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.transportation')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.transportation}</dd>
+                </div>
+              )}
+              {pkg.accommodation && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.accommodation')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.accommodation}</dd>
+                </div>
+              )}
+              {pkg.meals && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.meals')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.meals}</dd>
+                </div>
+              )}
+              {pkg.activities && pkg.activities.length > 0 && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.activities')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.activities.join(' · ')}</dd>
+                </div>
+              )}
+              {pkg.walkingHoursPerDay && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">
+                    {t('packages.detail.trekSpecs.walkingHours')}
+                  </dt>
+                  <dd className="text-[#1C201E] font-medium tabular-nums">{pkg.walkingHoursPerDay}</dd>
+                </div>
+              )}
+              {(pkg.category === 'trekking' || pkg.distanceVerified) && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">
+                    {t('packages.detail.trekSpecs.totalDistance')}
+                  </dt>
+                  <dd className="text-[#1C201E] font-medium tabular-nums">
+                    {pkg.distanceVerified && pkg.totalDistanceKm && pkg.totalDistanceKm > 0
+                      ? t('packages.detail.trekSpecs.distanceKm', { value: pkg.totalDistanceKm })
+                      : t('packages.detail.trekSpecs.distanceUnverified')}
+                  </dd>
+                </div>
+              )}
+              {pkg.startPoint && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">
+                    {t('packages.detail.trekSpecs.startPoint')}
+                  </dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.startPoint}</dd>
+                </div>
+              )}
+              {pkg.endPoint && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">
+                    {t('packages.detail.trekSpecs.endPoint')}
+                  </dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.endPoint}</dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          {/* Trekking Specifications: Permits, Guide/Porter, Weather, Prep, Packing, Safety, Altitude & Insurance */}
+          {(pkg.requiredPermits?.length ||
+            pkg.guidePorterInfo ||
+            pkg.weatherInfo ||
+            pkg.physicalPreparation ||
+            pkg.packingList?.length ||
+            pkg.safetyInfo ||
+            pkg.altitudeAwareness ||
+            pkg.insuranceRequirements) && (
+            <div className="space-y-8 pt-2">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.trekSpecs.heading')}
+              </h2>
+
+              <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 text-sm leading-relaxed">
+                {pkg.requiredPermits && pkg.requiredPermits.length > 0 && (
+                  <div className="space-y-2 md:col-span-2 bg-[#F5F2EC]/70 p-5 border border-[#1C201E]/8">
+                    <dt className="text-xs font-semibold uppercase tracking-wider text-[#1E4D6B]">
+                      {t('packages.detail.trekSpecs.permits')}
+                    </dt>
+                    <dd>
+                      <ul className="space-y-1.5 text-[#1C201E]">
+                        {pkg.requiredPermits.map((permit) => (
+                          <li key={permit} className="flex items-start gap-2">
+                            <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                            <span>{permit}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </dd>
+                  </div>
+                )}
+                {pkg.guidePorterInfo && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.guidePorter')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.guidePorterInfo}</dd>
+                  </div>
+                )}
+                {pkg.weatherInfo && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.weather')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.weatherInfo}</dd>
+                  </div>
+                )}
+                {pkg.physicalPreparation && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.physicalPrep')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.physicalPreparation}</dd>
+                  </div>
+                )}
+                {pkg.safetyInfo && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.safetyInfo')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.safetyInfo}</dd>
+                  </div>
+                )}
+                {pkg.altitudeAwareness && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.altitudeAwareness')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.altitudeAwareness}</dd>
+                  </div>
+                )}
+                {pkg.insuranceRequirements && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.trekSpecs.insurance')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.insuranceRequirements}</dd>
+                  </div>
+                )}
+              </dl>
+
+              {pkg.packingList && pkg.packingList.length > 0 && (
+                <div className="space-y-3 border-t border-[#1C201E]/10 pt-6">
+                  <h3 className="font-display text-xl text-[#1A3C2F]">
+                    {t('packages.detail.trekSpecs.packingList')}
+                  </h3>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-[#1C201E]">
+                    {pkg.packingList.map((item) => (
+                      <li key={item} className="flex items-start gap-2">
+                        <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Interactive Route Map */}
+          {pkg.routePoints && pkg.routePoints.length > 0 && (
+            <div className="space-y-4">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.routeMap')}
+              </h2>
+              <RouteMap points={pkg.routePoints} heightClass="h-[380px]" />
+            </div>
+          )}
+
+          {/* Day-by-Day Itinerary Timeline */}
+          {displayItineraryDays.length > 0 && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="font-display text-2xl text-[#1A3C2F]">
+                  {t('packages.detail.itinerary')}
+                </h2>
+                <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                  <button
+                    type="button"
+                    onClick={handleExportPdf}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border border-[#1C201E]/25 bg-white text-[#1C201E] hover:bg-[#F5F2EC] cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    {t('itinerary.actions.exportPdf')}
+                  </button>
+                  {linkedItinerary && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleCopyShareLink}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border border-[#1C201E]/25 bg-white text-[#1C201E] hover:bg-[#F5F2EC] cursor-pointer"
+                      >
+                        {copiedShare ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0" aria-hidden="true" />
+                            {t('itinerary.actions.copied')}
+                          </>
+                        ) : (
+                          <>
+                            <Share2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                            {t('itinerary.actions.shareLink')}
+                          </>
+                        )}
+                      </button>
+                      <Link
+                        to={`/itineraries/${linkedItinerary.slug}`}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-[#F5F2EC]"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        {t('itinerary.actions.viewFullItinerary')}
+                      </Link>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <ItineraryTimeline
+                days={displayItineraryDays}
+                dataVerified={linkedItinerary?.dataVerified ?? false}
+                verificationNote={linkedItinerary?.verificationNote}
+              />
+            </div>
+          )}
+
+          {/* Inclusions & Exclusions */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-2">
+            <div className="bg-[#F5F2EC] p-6 border border-[#1C201E]/8">
+              <h3 className="font-display text-xl text-[#1A3C2F] mb-4">
+                {t('packages.detail.included')}
+              </h3>
+              <ul className="space-y-2.5 text-sm text-[#1C201E]">
+                {(pkg.inclusions ?? []).map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div className="bg-white p-6 border border-[#1C201E]/12">
+              <h3 className="font-display text-xl text-[#1C201E] mb-4">
+                {t('packages.detail.excluded')}
+              </h3>
+              <ul className="space-y-2.5 text-sm text-[#5A625D]">
+                {(pkg.exclusions ?? []).map((item) => (
+                  <li key={item} className="flex items-start gap-2.5">
+                    <Minus className="w-4 h-4 text-[#5A625D] shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Important Travel Information & FAQs */}
+          {(pkg.bookingConditions || pkg.cancellationPolicy || (pkg.faqs && pkg.faqs.length > 0)) && (
+            <div className="space-y-6 pt-4 border-t border-[#1C201E]/10">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.importantInfo')}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm leading-relaxed">
+                {pkg.bookingConditions && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.bookingConditions')}
+                    </h3>
+                    <p className="text-[#5A625D] whitespace-pre-line">{pkg.bookingConditions}</p>
+                  </div>
+                )}
+                {pkg.cancellationPolicy && (
+                  <div className="space-y-2">
+                    <h3 className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.cancellationPolicy')}
+                    </h3>
+                    <p className="text-[#5A625D] whitespace-pre-line">{pkg.cancellationPolicy}</p>
+                  </div>
+                )}
+              </div>
+
+              {pkg.faqs && pkg.faqs.length > 0 && (
+                <div className="pt-2 space-y-3">
+                  <h3 className="font-display text-xl text-[#1A3C2F]">
+                    {t('packages.detail.faqs')}
+                  </h3>
+                  <div className="border-t border-[#1C201E]/12 divide-y divide-[#1C201E]/12">
+                    {pkg.faqs.map((faq, idx) => {
+                      const isOpen = openFaq === idx;
+                      return (
+                        <div key={faq.question} className="py-3.5">
+                          <button
+                            type="button"
+                            onClick={() => setOpenFaq(isOpen ? -1 : idx)}
+                            aria-expanded={isOpen}
+                            className="w-full flex items-center justify-between gap-4 text-left cursor-pointer"
+                          >
+                            <span className="text-sm font-semibold text-[#1C201E]">{faq.question}</span>
+                            <ChevronDown
+                              className={`w-4 h-4 text-[#5A625D] shrink-0 transition-transform ${
+                                isOpen ? 'rotate-180' : ''
+                              }`}
+                              aria-hidden="true"
+                            />
+                          </button>
+                          {isOpen && (
+                            <p className="mt-2.5 text-sm text-[#5A625D] leading-relaxed">{faq.answer}</p>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Related Destinations */}
+          {relatedDestinations.length > 0 && (
+            <div className="space-y-4 pt-4 border-t border-[#1C201E]/10">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.relatedDestinations')}
+              </h2>
+              <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+                {relatedDestinations.map((dest) => (
+                  <Link
+                    key={dest.id}
+                    to={`/destinations/${dest.slug}`}
+                    className="text-[#1E4D6B] hover:text-[#1A3C2F] underline underline-offset-4"
+                  >
+                    {dest.name}
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Verified Customer Reviews */}
+          <div className="space-y-4 pt-4 border-t border-[#1C201E]/10">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.reviewsHeading')}
+              </h2>
+              <Link
+                to="/reviews"
+                className="text-xs text-[#1E4D6B] underline underline-offset-4"
+              >
+                {t('packages.detail.writeReview')}
+              </Link>
+            </div>
+            {matchingReviews.length > 0 ? (
+              <div className="space-y-4">
+                {matchingReviews.map((rev) => (
+                  <article key={rev.id} className="bg-[#F5F2EC]/70 p-6 space-y-2">
+                    <div className="flex items-center gap-1" aria-label={t('reviews.ratingAria', { rating: rev.rating })}>
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-3.5 h-3.5 ${i < rev.rating ? 'text-[#C49A45] fill-[#C49A45]' : 'text-[#1C201E]/20'}`}
+                          aria-hidden="true"
+                        />
+                      ))}
+                    </div>
+                    <p className="text-sm text-[#1C201E] leading-relaxed">{rev.comment}</p>
+                    <p className="text-xs text-[#5A625D]">
+                      {rev.reviewerName}
+                      {rev.country ? ` · ${rev.country}` : ''}
+                      {rev.travelDate ? ` · ${rev.travelDate}` : ''}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-[#5A625D]">{t('packages.detail.reviewsEmpty')}</p>
+            )}
+          </div>
+
+          {/* Inline Inquiry Form */}
+          <div id="inquiry-panel" className="pt-8 border-t border-[#1C201E]/12 space-y-4">
+            <h2 className="font-display text-2xl text-[#1A3C2F]">
+              {t('packages.detail.inquireHeading')}
+            </h2>
+            <p className="text-sm text-[#5A625D]">{t('packages.detail.inquireBody')}</p>
+            <InquiryForm mode="booking" defaultPackageTitle={pkg.title} />
+          </div>
+        </div>
+
+        {/* Sticky Pricing & Availability Sidebar */}
+        <aside className="lg:col-span-4">
+          <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-7 space-y-6 lg:sticky lg:top-24">
+            <div>
+              <p className="text-xs text-[#1E4D6B] font-medium mb-1">
+                {t('packages.detail.pricingHeading')}
+              </p>
+              {hasVerifiedPrice ? (
+                <>
+                  <p className="text-xs text-[#5A625D] mb-1">{t('packages.detail.verifiedPerPerson')}</p>
+                  <p className="font-display text-3xl text-[#1A3C2F] tabular-nums">
+                    {formatIndicativePrice(pkg.indicativePriceNpr, currency)}
+                  </p>
+                  <p className="text-xs text-[#5A625D] mt-2 leading-relaxed">
+                    {pkg.priceNote ?? t('packages.detail.defaultPriceNote')}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="font-display text-2xl text-[#1A3C2F]">
+                    {t('packages.detail.priceNotVerified')}
+                  </p>
+                  <p className="text-xs text-[#5A625D] mt-2 leading-relaxed">
+                    {t('packages.detail.priceNotVerifiedNote')}
+                  </p>
+                </>
+              )}
+            </div>
+
+            {/* Availability & Departure Dates (Verified Only) */}
+            <div className="space-y-2.5 pt-4 border-t border-[#1C201E]/10">
+              <p className="text-xs text-[#1E4D6B] font-medium">
+                {t('packages.detail.availabilityHeading')}
+              </p>
+              {pkg.availabilityVerified && pkg.availabilityStatus ? (
+                <>
+                  <p className="text-sm font-medium text-[#1A3C2F]">
+                    {t(`common.availability.${pkg.availabilityStatus}`)}
+                  </p>
+                  {verifiedDepartures.length > 0 ? (
+                    <div className="space-y-1.5">
+                      <p className="text-xs text-[#5A625D]">{t('packages.detail.verifiedDepartures')}</p>
+                      <ul className="space-y-1 text-xs text-[#1C201E] tabular-nums">
+                        {verifiedDepartures.map((d) => (
+                          <li key={d} className="flex items-center gap-2">
+                            <Calendar className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0" aria-hidden="true" />
+                            <span>{d}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[#5A625D] leading-relaxed">
+                      {t('packages.detail.noVerifiedDepartures')}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="text-xs text-[#5A625D] leading-relaxed">
+                  {t('common.availability.unverified')}
+                </p>
+              )}
+            </div>
+
+            <dl className="space-y-2.5 text-sm pt-4 border-t border-[#1C201E]/10">
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt className="text-[#5A625D]">{t('packages.detail.groupSize')}</dt>
+                <dd className="font-medium text-[#1C201E] tabular-nums">{groupRangeLabel}</dd>
+              </div>
+              {pkg.tourType && (
+                <div className="flex flex-wrap justify-between gap-2">
+                  <dt className="text-[#5A625D]">{t('packages.detail.tourType')}</dt>
+                  <dd className="font-medium text-[#1C201E]">{t(`common.tourTypes.${pkg.tourType}`)}</dd>
+                </div>
+              )}
+              <div className="flex flex-wrap justify-between gap-2">
+                <dt className="text-[#5A625D]">{t('common.region')}</dt>
+                <dd className="font-medium text-[#1C201E] text-right">{pkg.region}</dd>
+              </div>
+            </dl>
+
+            <div className="space-y-2.5 pt-2">
+              <a
+                href="#inquiry-panel"
+                onClick={() => setShowInquiry(true)}
+                className="block w-full text-center px-5 py-3 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors"
+              >
+                {showInquiry ? t('packages.detail.jumpToForm') : t('packages.detail.submitInquiry')}
+              </a>
+              <Link
+                to="/custom-trip"
+                className="block w-full text-center px-5 py-3 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-white transition-colors"
+              >
+                {t('packages.detail.customizeRoute')}
+              </Link>
+            </div>
+          </div>
+        </aside>
+      </section>
+
+      {/* Related Packages */}
+      {relatedPackages.length > 0 && (
+        <section className="max-w-7xl mx-auto px-6 sm:px-8 pb-20 pt-8 border-t border-[#1C201E]/10 space-y-6">
+          <h2 className="font-display text-3xl text-[#1A3C2F]">
+            {t('packages.detail.relatedPackages')}
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            {relatedPackages.map((rp) => (
+              <PackageCard key={rp.id} pkg={rp} />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Gallery Lightbox */}
+      {lightboxIdx !== null && gallery[lightboxIdx] && (
+        <div
+          className="fixed inset-0 z-50 bg-[#122920]/95 flex items-center justify-center p-4 sm:p-8"
+          role="dialog"
+          aria-modal="true"
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxIdx(null)}
+            aria-label={t('packages.detail.closeGallery')}
+            className="absolute top-5 right-5 text-white/80 hover:text-white p-2 cursor-pointer"
+          >
+            <X className="w-6 h-6" />
+          </button>
+          {gallery.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setLightboxIdx((lightboxIdx - 1 + gallery.length) % gallery.length)}
+              aria-label={t('packages.detail.prevImage')}
+              className="absolute left-3 sm:left-6 text-white/80 hover:text-white p-2 cursor-pointer"
+            >
+              <ChevronLeft className="w-8 h-8" />
+            </button>
+          )}
+          <img
+            src={gallery[lightboxIdx]}
+            alt={t('packages.detail.galleryAlt', { title: pkg.title, index: lightboxIdx + 1 })}
+            className="max-h-[85vh] max-w-full object-contain"
+          />
+          {gallery.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setLightboxIdx((lightboxIdx + 1) % gallery.length)}
+              aria-label={t('packages.detail.nextImage')}
+              className="absolute right-3 sm:right-6 text-white/80 hover:text-white p-2 cursor-pointer"
+            >
+              <ChevronRight className="w-8 h-8" />
+            </button>
+          )}
+        </div>
+      )}
+    </main>
+  );
+}

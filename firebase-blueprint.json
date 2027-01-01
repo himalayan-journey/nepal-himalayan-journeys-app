@@ -1,0 +1,2220 @@
+{
+  "entities": {
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Editable company profile, contact details, legal placeholders, and homepage copy managed by admins.",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "tagline": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "heroHeadline": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "heroSubheadline": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "faviconUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "officeHours": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "socialInstagram": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialFacebook": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialYoutube": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialLinkedin": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialTiktok": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "socialTripadvisor": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "footerNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "seoDefaultTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "seoDefaultDescription": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "seoKeywords": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "seoDefaultImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "siteCanonicalUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "ga4MeasurementId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "gscVerificationToken": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "analyticsEnabled": {
+          "type": "boolean"
+        },
+        "registrationNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "licenseNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "companyName",
+        "tagline",
+        "email",
+        "phone",
+        "updatedAt"
+      ]
+    },
+    "Destination": {
+      "title": "Destination",
+      "description": "A tourism destination or region in Nepal or abroad.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 100
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "regionGroup": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "himalaya",
+            "heritage",
+            "lakes",
+            "wildlife",
+            "pilgrimage",
+            "international"
+          ]
+        },
+        "elevationM": {
+          "type": "number"
+        },
+        "bestSeason": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "durationLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "durationDaysRange": {
+          "type": "string",
+          "enum": [
+            "1d",
+            "2-4d",
+            "5-8d",
+            "9plus"
+          ]
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Moderate",
+            "Challenging",
+            "Strenuous",
+            "Not Applicable"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 360
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "geographicalLocation": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "popularActivities": {
+          "type": "array"
+        },
+        "attractions": {
+          "type": "array"
+        },
+        "thingsToDo": {
+          "type": "array"
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "howToReach": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "accommodationOptions": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "localCulture": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "travelTips": {
+          "type": "array"
+        },
+        "safetyInfo": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "relatedPackageSlugs": {
+          "type": "array"
+        },
+        "faqs": {
+          "type": "array"
+        },
+        "galleryImages": {
+          "type": "array"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "region",
+        "category",
+        "summary",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PackageCategory": {
+      "title": "PackageCategory",
+      "description": "Admin-managed tour package category taxonomy.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 100
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "parentCategory": {
+          "type": "string",
+          "enum": [
+            "tour",
+            "trekking",
+            "adventure",
+            "wildlife",
+            "pilgrimage",
+            "international"
+          ]
+        },
+        "order": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "Package": {
+      "title": "Package",
+      "description": "Tour, trekking, adventure, wildlife safari, pilgrimage, or international travel package.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 120
+        },
+        "packageCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 150
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "tour",
+            "trekking",
+            "adventure",
+            "wildlife",
+            "pilgrimage",
+            "international"
+          ]
+        },
+        "tourCategory": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "trekkingRegionGroup": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "destinationSlug": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "durationDays": {
+          "type": "number"
+        },
+        "durationNights": {
+          "type": "number"
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": [
+            "Easy",
+            "Moderate",
+            "Challenging",
+            "Strenuous",
+            "Not Applicable"
+          ]
+        },
+        "maxAltitudeM": {
+          "type": "number"
+        },
+        "walkingHoursPerDay": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "totalDistanceKm": {
+          "type": "number"
+        },
+        "distanceVerified": {
+          "type": "boolean"
+        },
+        "startPoint": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "endPoint": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "requiredPermits": {
+          "type": "array"
+        },
+        "guidePorterInfo": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "weatherInfo": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "physicalPreparation": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "packingList": {
+          "type": "array"
+        },
+        "safetyInfo": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "altitudeAwareness": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "insuranceRequirements": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "groupSize": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "minGroupSize": {
+          "type": "number"
+        },
+        "maxGroupSize": {
+          "type": "number"
+        },
+        "tourType": {
+          "type": "string",
+          "enum": [
+            "group",
+            "private",
+            "both"
+          ]
+        },
+        "bestSeason": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "departureDates": {
+          "type": "array"
+        },
+        "indicativePriceNpr": {
+          "type": "number"
+        },
+        "priceCurrency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "priceVerified": {
+          "type": "boolean"
+        },
+        "priceNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": [
+            "open",
+            "limited",
+            "on_request",
+            "sold_out"
+          ]
+        },
+        "availabilityVerified": {
+          "type": "boolean"
+        },
+        "transportation": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "accommodation": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "meals": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "activities": {
+          "type": "array"
+        },
+        "inclusions": {
+          "type": "array"
+        },
+        "exclusions": {
+          "type": "array"
+        },
+        "bookingConditions": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "cancellationPolicy": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "itinerary": {
+          "type": "array"
+        },
+        "routePoints": {
+          "type": "array"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "galleryImages": {
+          "type": "array"
+        },
+        "relatedDestinationSlugs": {
+          "type": "array"
+        },
+        "faqs": {
+          "type": "array"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "category",
+        "region",
+        "durationDays",
+        "difficulty",
+        "indicativePriceNpr",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlogPost": {
+      "title": "BlogPost",
+      "description": "Travel article, story, or editorial guide.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "author": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "excerpt": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "content": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "readTimeMin": {
+          "type": "number"
+        },
+        "publishedDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "tags": {
+          "type": "array"
+        },
+        "relatedPackageSlugs": {
+          "type": "array"
+        },
+        "relatedDestinationSlugs": {
+          "type": "array"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "category",
+        "excerpt",
+        "content",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GalleryItem": {
+      "title": "GalleryItem",
+      "description": "Photo or video gallery entry with album support.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "mediaType": {
+          "type": "string",
+          "enum": [
+            "photo",
+            "video"
+          ]
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "album": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "mediaUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "videoEmbedUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "altText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "mediaType",
+        "category",
+        "location",
+        "createdAt"
+      ]
+    },
+    "Inquiry": {
+      "title": "Inquiry",
+      "description": "Booking inquiry, custom trip plan request, or general contact message (PII isolated to admins; no payment card data stored).",
+      "type": "object",
+      "properties": {
+        "inquiryType": {
+          "type": "string",
+          "enum": [
+            "booking",
+            "custom_trip",
+            "contact"
+          ]
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "packageTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "preferredDestination": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "travelDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "altTravelDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "travelEndDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "adultsCount": {
+          "type": "number"
+        },
+        "childrenCount": {
+          "type": "number"
+        },
+        "travelersCount": {
+          "type": "number"
+        },
+        "tourFormat": {
+          "type": "string",
+          "enum": [
+            "private",
+            "group",
+            "flexible"
+          ]
+        },
+        "travelStyle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "accommodationPref": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "transportPref": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "specialRequirements": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "budgetRange": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "interests": {
+          "type": "array"
+        },
+        "durationPreference": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 3000
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "new_inquiry",
+            "under_review",
+            "quotation_sent",
+            "awaiting_confirmation",
+            "confirmed",
+            "payment_pending",
+            "partially_paid",
+            "fully_paid",
+            "completed",
+            "cancelled",
+            "new",
+            "contacted",
+            "quoted",
+            "archived"
+          ]
+        },
+        "referenceCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "internalNotes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "quotationAmountNpr": {
+          "type": "number"
+        },
+        "quotationCurrency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "quotationSummary": {
+          "type": "string",
+          "maxLength": 2500
+        },
+        "quotationSentAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "payments": {
+          "type": "array"
+        },
+        "communications": {
+          "type": "array"
+        },
+        "emailNotifications": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "inquiryType",
+        "fullName",
+        "email",
+        "message",
+        "status",
+        "referenceCode",
+        "createdAt"
+      ]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "Customer travel review moderated by admins before public display.",
+      "type": "object",
+      "properties": {
+        "reviewerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tripTitle": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "travelDate": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "rating": {
+          "type": "number"
+        },
+        "comment": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1800
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reviewerName",
+        "tripTitle",
+        "rating",
+        "comment",
+        "status",
+        "createdAt"
+      ]
+    },
+    "FaqItem": {
+      "title": "FaqItem",
+      "description": "Frequently asked question entry.",
+      "type": "object",
+      "properties": {
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "question": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 300
+        },
+        "answer": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 2000
+        },
+        "order": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "category",
+        "question",
+        "answer",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "Team member profile editable by admins.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "specialty": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "languages": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "order": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "bio",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized RBAC user record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "administrator",
+            "content_manager",
+            "booking_manager",
+            "staff",
+            "admin"
+          ]
+        },
+        "assignedModules": {
+          "type": "array"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "role",
+        "createdAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer CRM record isolated to booking managers and administrators.",
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tags": {
+          "type": "array"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "preferredCurrency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fullName",
+        "email",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminActivityLog": {
+      "title": "AdminActivityLog",
+      "description": "Immutable append-only audit log of administrative actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "administrator",
+            "content_manager",
+            "booking_manager",
+            "staff",
+            "admin"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "create",
+            "update",
+            "delete",
+            "archive",
+            "publish",
+            "unpublish",
+            "status_change",
+            "settings",
+            "role_change",
+            "login",
+            "export"
+          ]
+        },
+        "module": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "targetId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetLabel": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorEmail",
+        "actorRole",
+        "action",
+        "module",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Email newsletter subscriber (PII isolated to admins).",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "createdAt"
+      ]
+    },
+    "AdventureActivity": {
+      "title": "AdventureActivity",
+      "description": "Standalone Nepal adventure activity managed by admins.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 100
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "duration": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "shortDescription": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "eligibility": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "safetyRequirements": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "safetyDisclaimer": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "seasonalAvailability": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "equipmentInfo": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "highlights": {
+          "type": "array"
+        },
+        "indicativePriceNpr": {
+          "type": "number"
+        },
+        "priceCurrency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "priceVerified": {
+          "type": "boolean"
+        },
+        "priceNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "availabilityStatus": {
+          "type": "string",
+          "enum": [
+            "open",
+            "limited",
+            "on_request",
+            "sold_out"
+          ]
+        },
+        "availabilityVerified": {
+          "type": "boolean"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "galleryImages": {
+          "type": "array"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "location",
+        "duration",
+        "shortDescription",
+        "overview",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Itinerary": {
+      "title": "Itinerary",
+      "description": "Reusable or package-linked day-by-day travel itinerary managed by admins.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+$",
+          "maxLength": 120
+        },
+        "title": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "overview": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "packageId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "packageSlug": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "packageTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "tour",
+            "trekking",
+            "adventure",
+            "wildlife",
+            "pilgrimage",
+            "international"
+          ]
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "isTemplate": {
+          "type": "boolean"
+        },
+        "dataVerified": {
+          "type": "boolean"
+        },
+        "verificationNote": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "days": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published"
+          ]
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "days",
+        "status",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FinancialPayment": {
+      "title": "FinancialPayment",
+      "description": "Booking payment ledger entry (never stores raw card PAN/CVV; online gateways require verified server confirmation).",
+      "type": "object",
+      "properties": {
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bookingReference": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 160
+        },
+        "packageTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "quotedAmount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "paymentKind": {
+          "type": "string",
+          "enum": [
+            "advance",
+            "balance",
+            "partial",
+            "full"
+          ]
+        },
+        "amount": {
+          "type": "number"
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "bank_transfer",
+            "international_card",
+            "stripe",
+            "esewa",
+            "khalti",
+            "fonepay",
+            "other_approved"
+          ]
+        },
+        "providerLabel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "transactionRef": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending_verification",
+            "awaiting_bank_proof",
+            "verified_paid",
+            "failed",
+            "cancelled",
+            "partially_refunded",
+            "refunded"
+          ]
+        },
+        "verificationSource": {
+          "type": "string",
+          "enum": [
+            "unverified",
+            "manual_bank_statement",
+            "provider_webhook",
+            "provider_api"
+          ]
+        },
+        "verificationRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "verifiedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "verifiedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "verifiedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingReference",
+        "customerName",
+        "customerEmail",
+        "packageTitle",
+        "quotedAmount",
+        "currency",
+        "paymentKind",
+        "amount",
+        "method",
+        "transactionRef",
+        "paymentDate",
+        "status",
+        "verificationSource",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransactionRefLock": {
+      "title": "TransactionRefLock",
+      "description": "Immutable create-only lock document preventing duplicate transaction/refund references.",
+      "type": "object",
+      "properties": {
+        "method": {
+          "type": "string",
+          "enum": [
+            "bank_transfer",
+            "international_card",
+            "stripe",
+            "esewa",
+            "khalti",
+            "fonepay",
+            "other_approved"
+          ]
+        },
+        "transactionRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "entityType": {
+          "type": "string",
+          "enum": [
+            "payment",
+            "refund"
+          ]
+        },
+        "entityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "method",
+        "transactionRef",
+        "entityType",
+        "entityId",
+        "createdByUid",
+        "createdAt"
+      ]
+    },
+    "Refund": {
+      "title": "Refund",
+      "description": "Refund tracking record linked to a booking/payment.",
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bookingReference": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "packageTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "method": {
+          "type": "string",
+          "enum": [
+            "bank_transfer",
+            "international_card",
+            "stripe",
+            "esewa",
+            "khalti",
+            "fonepay",
+            "other_approved"
+          ]
+        },
+        "refundRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "approved",
+            "processed",
+            "rejected"
+          ]
+        },
+        "processedDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "requestedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "requestedByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "bookingReference",
+        "customerName",
+        "customerEmail",
+        "packageTitle",
+        "amount",
+        "currency",
+        "method",
+        "refundRef",
+        "reason",
+        "status",
+        "requestedByUid",
+        "requestedByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Customer invoice record with line items, tax breakdown, and payment terms.",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "bookingId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bookingReference": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "customerCountry": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "packageTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "quotedAmount": {
+          "type": "number"
+        },
+        "advancePaid": {
+          "type": "number"
+        },
+        "balanceDue": {
+          "type": "number"
+        },
+        "taxLabel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "taxRatePercent": {
+          "type": "number"
+        },
+        "taxAmount": {
+          "type": "number"
+        },
+        "totalWithTax": {
+          "type": "number"
+        },
+        "lineItems": {
+          "type": "array"
+        },
+        "paymentTerms": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "issued",
+            "partially_paid",
+            "paid",
+            "void"
+          ]
+        },
+        "issuedDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "invoiceNumber",
+        "bookingReference",
+        "customerName",
+        "customerEmail",
+        "packageTitle",
+        "currency",
+        "quotedAmount",
+        "advancePaid",
+        "balanceDue",
+        "taxRatePercent",
+        "taxAmount",
+        "totalWithTax",
+        "lineItems",
+        "paymentTerms",
+        "status",
+        "issuedDate",
+        "dueDate",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PaymentConfig": {
+      "title": "PaymentConfig",
+      "description": "Non-secret payment provider approval and display metadata (credentials live strictly in server process.env).",
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": [
+            "bank_transfer",
+            "international_card",
+            "stripe",
+            "esewa",
+            "khalti",
+            "fonepay",
+            "other_approved"
+          ]
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "approvalStatus": {
+          "type": "string",
+          "enum": [
+            "not_configured",
+            "pending_approval",
+            "approved_inactive",
+            "active"
+          ]
+        },
+        "supportedCurrencies": {
+          "type": "array"
+        },
+        "merchantDisplayLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "checkoutNote": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "bankInstructions": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "provider",
+        "displayName",
+        "enabled",
+        "approvalStatus",
+        "supportedCurrencies",
+        "updatedAt"
+      ]
+    },
+    "PaymentAuditLog": {
+      "title": "PaymentAuditLog",
+      "description": "Immutable append-only financial audit trail.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": [
+            "super_admin",
+            "administrator",
+            "content_manager",
+            "booking_manager",
+            "staff",
+            "admin"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "payment_created",
+            "payment_verified",
+            "payment_status_changed",
+            "refund_created",
+            "refund_status_changed",
+            "invoice_created",
+            "invoice_status_changed",
+            "provider_config_updated",
+            "finance_export"
+          ]
+        },
+        "entityType": {
+          "type": "string",
+          "enum": [
+            "payment",
+            "refund",
+            "invoice",
+            "provider_config",
+            "report"
+          ]
+        },
+        "entityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "bookingReference": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "transactionRef": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorEmail",
+        "actorRole",
+        "action",
+        "entityType",
+        "entityId",
+        "summary",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/siteSettings/{settingId}": {
+      "schema": {
+        "$ref": "#/entities/SiteSettings"
+      },
+      "description": "Publicly readable company settings, writable only by verified admins."
+    },
+    "/destinations/{destinationId}": {
+      "schema": {
+        "$ref": "#/entities/Destination"
+      },
+      "description": "Destinations catalog."
+    },
+    "/packageCategories/{categoryId}": {
+      "schema": {
+        "$ref": "#/entities/PackageCategory"
+      },
+      "description": "Tour package category definitions managed by verified admins."
+    },
+    "/packages/{packageId}": {
+      "schema": {
+        "$ref": "#/entities/Package"
+      },
+      "description": "Tour, trekking, adventure, wildlife, pilgrimage, and international packages."
+    },
+    "/adventureActivities/{activityId}": {
+      "schema": {
+        "$ref": "#/entities/AdventureActivity"
+      },
+      "description": "Adventure activity listings managed by verified admins."
+    },
+    "/itineraries/{itineraryId}": {
+      "schema": {
+        "$ref": "#/entities/Itinerary"
+      },
+      "description": "Dynamic day-by-day travel itineraries and reusable templates."
+    },
+    "/blogPosts/{postId}": {
+      "schema": {
+        "$ref": "#/entities/BlogPost"
+      },
+      "description": "Travel blog articles."
+    },
+    "/galleryItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/GalleryItem"
+      },
+      "description": "Photo and video gallery items."
+    },
+    "/inquiries/{inquiryId}": {
+      "schema": {
+        "$ref": "#/entities/Inquiry"
+      },
+      "description": "Booking inquiries, custom trip requests, and contact submissions (PII protected)."
+    },
+    "/reviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/Review"
+      },
+      "description": "Traveler reviews; public reads only approved reviews."
+    },
+    "/faqs/{faqId}": {
+      "schema": {
+        "$ref": "#/entities/FaqItem"
+      },
+      "description": "Frequently asked questions."
+    },
+    "/teamMembers/{memberId}": {
+      "schema": {
+        "$ref": "#/entities/TeamMember"
+      },
+      "description": "Team member directory."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Explicit RBAC authorization records."
+    },
+    "/customers/{customerId}": {
+      "schema": {
+        "$ref": "#/entities/Customer"
+      },
+      "description": "Customer CRM profiles and internal notes (PII protected)."
+    },
+    "/adminActivityLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AdminActivityLog"
+      },
+      "description": "Immutable append-only audit trail for admin actions."
+    },
+    "/newsletterSubscribers/{subId}": {
+      "schema": {
+        "$ref": "#/entities/NewsletterSubscriber"
+      },
+      "description": "Footer newsletter subscriptions (PII protected)."
+    },
+    "/payments/{paymentId}": {
+      "schema": {
+        "$ref": "#/entities/FinancialPayment"
+      },
+      "description": "Authorized-only booking payment ledger."
+    },
+    "/transactionRefs/{refKey}": {
+      "schema": {
+        "$ref": "#/entities/TransactionRefLock"
+      },
+      "description": "Create-only duplicate transaction prevention lock."
+    },
+    "/refunds/{refundId}": {
+      "schema": {
+        "$ref": "#/entities/Refund"
+      },
+      "description": "Refund records linked to bookings and payments."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": {
+        "$ref": "#/entities/Invoice"
+      },
+      "description": "Generated invoices with tax breakdown."
+    },
+    "/paymentConfig/{providerId}": {
+      "schema": {
+        "$ref": "#/entities/PaymentConfig"
+      },
+      "description": "Non-secret provider status and bank transfer instructions."
+    },
+    "/paymentAuditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/PaymentAuditLog"
+      },
+      "description": "Append-only immutable financial audit logs."
+    }
+  }
+}

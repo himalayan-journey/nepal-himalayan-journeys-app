@@ -1,0 +1,6 @@
+{
+  "name": "Nepal Himalayan Journeys",
+  "description": "Modern tour, travel, trekking, wildlife safari, pilgrimage, and adventure tourism platform for Nepal with interactive route maps, custom trip planning, and admin content management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
