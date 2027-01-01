@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { CURRENCY_OPTIONS } from '../lib/currency';
-import { isSafeHttpOrRelativeUrl } from '../lib/firestoreValidation';
+import { isSafeHttpOrRelativeUrl, resolveAssetUrl } from '../lib/firestoreValidation';
 import { CurrencyCode, LanguageCode } from '../types';
 
 interface DropdownGroup {
@@ -122,7 +122,7 @@ export function Header() {
         >
           {settings.logoUrl && isSafeHttpOrRelativeUrl(settings.logoUrl) && (
             <img
-              src={settings.logoUrl}
+              src={resolveAssetUrl(settings.logoUrl)}
               alt={settings.companyName}
               className="h-8 w-auto object-contain"
             />

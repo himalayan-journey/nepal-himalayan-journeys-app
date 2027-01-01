@@ -20,6 +20,7 @@ import { formatIndicativePrice } from '../lib/currency';
 import { exportItineraryToPdf } from '../lib/itineraryPdf';
 import { getPackageCategoryName } from '../data/packageCategories';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
+import { resolveAssetUrl } from '../lib/firestoreValidation';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SafeImage } from '../components/SafeImage';
 import { RouteMap } from '../components/RouteMap';
@@ -849,7 +850,7 @@ export function PackageDetailPage() {
             </button>
           )}
           <img
-            src={gallery[lightboxIdx]}
+            src={resolveAssetUrl(gallery[lightboxIdx])}
             alt={t('packages.detail.galleryAlt', { title: pkg.title, index: lightboxIdx + 1 })}
             className="max-h-[85vh] max-w-full object-contain"
           />

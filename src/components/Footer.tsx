@@ -6,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { buildWhatsAppUrl } from '../lib/bookingUtils';
 import { CURRENCY_OPTIONS } from '../lib/currency';
 import { db } from '../lib/firebase';
-import { isSafeHttpOrRelativeUrl, isValidEmail, sanitizeString } from '../lib/firestoreValidation';
+import { isSafeHttpOrRelativeUrl, isValidEmail, resolveAssetUrl, sanitizeString } from '../lib/firestoreValidation';
 import { CurrencyCode, LanguageCode } from '../types';
 
 export function Footer() {
@@ -127,7 +127,7 @@ export function Footer() {
             <Link to="/" className="inline-flex items-center gap-3 font-display text-2xl font-semibold tracking-tight text-white">
               {settings.logoUrl && isSafeHttpOrRelativeUrl(settings.logoUrl) && (
                 <img
-                  src={settings.logoUrl}
+                  src={resolveAssetUrl(settings.logoUrl)}
                   alt={settings.companyName}
                   className="h-9 w-auto object-contain bg-white/95 p-1"
                 />

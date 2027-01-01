@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { resolveAssetUrl } from './firestoreValidation';
 import { BlogPost } from '../types';
 
 export interface BreadcrumbItem {
@@ -31,8 +32,10 @@ function upsertMeta(selector: string, attribute: 'name' | 'property', key: strin
 function toAbsoluteUrl(url: string, origin: string): string {
   if (!url) return '';
   if (/^https?:\/\//i.test(url)) return url;
-  if (url.startsWith('/')) return `${origin}${url}`;
-  return `${origin}/${url}`;
+  const resolved = resolveAssetUrl(url);
+  if (/^https?:\/\//i.test(resolved)) return resolved;
+  if (resolved.startsWith('/')) return `${origin}${resolved}`;
+  return `${origin}/${resolved}`;
 }
 
 export function buildBreadcrumbJsonLd(items: BreadcrumbItem[], origin: string): Record<string, unknown> {

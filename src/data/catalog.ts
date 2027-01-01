@@ -8,18 +8,30 @@ import {
   TravelPackage,
 } from '../types';
 
+import everestImg from '../assets/images/hero_everest_dawn_1798806270063.jpg';
+import annapurnaImg from '../assets/images/trek_annapurna_trail_1798806269646.jpg';
+import kathmanduImg from '../assets/images/dest_kathmandu_durbar_1798806269131.jpg';
+import pokharaImg from '../assets/images/dest_pokhara_phewa_1798806271298.jpg';
+import chitwanImg from '../assets/images/wildlife_chitwan_safari_1798806269693.jpg';
+import lumbiniImg from '../assets/images/pilgrimage_lumbini_temple_1798806270078.jpg';
+import langtangImg from '../assets/images/dest_langtang_valley_1798806876585.jpg';
+import mustangImg from '../assets/images/dest_upper_mustang_1798806877604.jpg';
+import manasluImg from '../assets/images/dest_manaslu_circuit_1798806876292.jpg';
+import janakpurImg from '../assets/images/dest_janakpur_temple_1798806878890.jpg';
+import mardiImg from '../assets/images/trek_mardi_poonhill_1798806877813.jpg';
+
 export const IMAGES = {
-  everest: '/src/assets/images/hero_everest_dawn_1798806270063.jpg',
-  annapurna: '/src/assets/images/trek_annapurna_trail_1798806269646.jpg',
-  kathmandu: '/src/assets/images/dest_kathmandu_durbar_1798806269131.jpg',
-  pokhara: '/src/assets/images/dest_pokhara_phewa_1798806271298.jpg',
-  chitwan: '/src/assets/images/wildlife_chitwan_safari_1798806269693.jpg',
-  lumbini: '/src/assets/images/pilgrimage_lumbini_temple_1798806270078.jpg',
-  langtang: '/src/assets/images/dest_langtang_valley_1798806876585.jpg',
-  mustang: '/src/assets/images/dest_upper_mustang_1798806877604.jpg',
-  manaslu: '/src/assets/images/dest_manaslu_circuit_1798806876292.jpg',
-  janakpur: '/src/assets/images/dest_janakpur_temple_1798806878890.jpg',
-  mardi: '/src/assets/images/trek_mardi_poonhill_1798806877813.jpg',
+  everest: everestImg,
+  annapurna: annapurnaImg,
+  kathmandu: kathmanduImg,
+  pokhara: pokharaImg,
+  chitwan: chitwanImg,
+  lumbini: lumbiniImg,
+  langtang: langtangImg,
+  mustang: mustangImg,
+  manaslu: manasluImg,
+  janakpur: janakpurImg,
+  mardi: mardiImg,
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {

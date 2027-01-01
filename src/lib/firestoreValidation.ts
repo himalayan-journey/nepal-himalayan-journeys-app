@@ -38,6 +38,18 @@ export function isSafeHttpOrRelativeUrl(raw?: string): boolean {
   }
 }
 
+export function resolveAssetUrl(raw?: string): string {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
+  const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  if (!base || base === '/') return trimmed;
+  if (trimmed.startsWith(`${base}/`) || trimmed === base) return trimmed;
+  if (trimmed.startsWith('/')) return `${base}${trimmed}`;
+  return `${base}/${trimmed}`;
+}
+
 export function toSafeVideoEmbedUrl(raw?: string): string {
   if (!raw || !raw.trim()) return '';
   const trimmed = raw.trim();

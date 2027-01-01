@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Mountain } from 'lucide-react';
+import { resolveAssetUrl } from '../lib/firestoreValidation';
 
 interface SafeImageProps {
   src?: string;
@@ -18,9 +19,14 @@ export function SafeImage({
   loading = 'lazy',
   fetchPriority,
 }: SafeImageProps) {
+  const resolvedSrc = resolveAssetUrl(src);
   const [failed, setFailed] = useState(false);
 
-  if (!src || failed) {
+  useEffect(() => {
+    setFailed(false);
+  }, [resolvedSrc]);
+
+  if (!resolvedSrc || failed) {
     return (
       <div
         role="img"
@@ -39,7 +45,7 @@ export function SafeImage({
 
   return (
     <img
-      src={src}
+      src={resolvedSrc}
       alt={alt}
       loading={loading}
       decoding="async"

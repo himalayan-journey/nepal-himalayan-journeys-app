@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext';
 import { logAdminActivity } from '../lib/adminRbac';
 import { isValidGa4Id, isValidGscToken } from '../lib/analytics';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { isSafeHttpOrRelativeUrl, sanitizeString } from '../lib/firestoreValidation';
+import { isSafeHttpOrRelativeUrl, resolveAssetUrl, sanitizeString } from '../lib/firestoreValidation';
 import { generateRobotsTxt, generateSitemapXml, triggerTextDownload } from '../lib/sitemapGenerator';
 import { SiteSettings } from '../types';
 
@@ -155,7 +155,7 @@ export function AdminSettingsTab({
         {form.logoUrl && isSafeHttpOrRelativeUrl(form.logoUrl) && (
           <div className="flex items-center gap-3 bg-white border border-[#1C201E]/10 p-3 w-fit">
             <span className="text-xs text-[#5A625D]">{t('admin.settingsCms.logoPreview')}</span>
-            <img src={form.logoUrl} alt={form.companyName} className="h-9 w-auto object-contain" />
+            <img src={resolveAssetUrl(form.logoUrl)} alt={form.companyName} className="h-9 w-auto object-contain" />
           </div>
         )}
         <label className="block">

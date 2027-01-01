@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ItineraryDay } from '../types';
+import { resolveAssetUrl } from '../lib/firestoreValidation';
 import { SafeImage } from './SafeImage';
 
 interface ItineraryTimelineProps {
@@ -370,7 +371,7 @@ export function ItineraryTimeline({
             </button>
           )}
           <img
-            src={lightbox.images[lightbox.idx]}
+            src={resolveAssetUrl(lightbox.images[lightbox.idx])}
             alt={t('itinerary.timeline.imagesAlt', {
               day: lightbox.day,
               title: lightbox.title,

@@ -60,7 +60,7 @@ import {
 } from '../lib/firebase';
 import { normalizeAdminRole } from '../lib/adminRbac';
 import { syncGscVerificationMeta } from '../lib/analytics';
-import { isSafeHttpOrRelativeUrl } from '../lib/firestoreValidation';
+import { isSafeHttpOrRelativeUrl, resolveAssetUrl } from '../lib/firestoreValidation';
 import {
   AVAILABLE_LOCALES,
   DEFAULT_LANGUAGE,
@@ -174,7 +174,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         icon.rel = 'icon';
         document.head.appendChild(icon);
       }
-      icon.href = settings.faviconUrl;
+      icon.href = resolveAssetUrl(settings.faviconUrl);
     }
     if (settings.seoKeywords) {
       let meta = document.querySelector<HTMLMetaElement>('meta[name="keywords"]');
