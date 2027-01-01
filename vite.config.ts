@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: '/nepal-himalayan-journeys-app/',
     plugins: [
       react(),
       tailwindcss(),
