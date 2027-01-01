@@ -82,6 +82,13 @@ export function Header() {
   const [scrolled, setScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
   const location = useLocation();
+  const isHomeActive = location.pathname === '/' || location.pathname === '';
+
+  const handleHomeClick = () => {
+    setOpenMenu(null);
+    setMobileOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   useEffect(() => {
     setOpenMenu(null);
@@ -118,6 +125,7 @@ export function Header() {
         {/* Zone 1: Brand Wordmark */}
         <Link
           to="/"
+          onClick={handleHomeClick}
           className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-semibold tracking-tight text-[#1A3C2F] shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F]"
         >
           {settings.logoUrl && isSafeHttpOrRelativeUrl(settings.logoUrl) && (
@@ -135,8 +143,26 @@ export function Header() {
           aria-label={t('nav.ariaMain')}
           className="hidden lg:flex items-center flex-wrap justify-center gap-x-5 xl:gap-x-7 gap-y-1 text-sm font-medium text-[#1C201E]"
         >
+          <Link
+            to="/"
+            onClick={handleHomeClick}
+            aria-current={isHomeActive ? 'page' : undefined}
+            className={`py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F] ${
+              isHomeActive
+                ? 'text-[#1A3C2F]'
+                : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+            }`}
+          >
+            {t('common.home')}
+          </Link>
+
           {NAV_GROUPS.map((group) => {
             const isOpen = openMenu === group.labelKey;
+            const isGroupActive = group.items.some(
+              (item) =>
+                location.pathname === item.to ||
+                location.pathname.startsWith(`${item.to}/`),
+            );
             return (
               <div
                 key={group.labelKey}
@@ -148,7 +174,11 @@ export function Header() {
                   type="button"
                   onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
                   aria-expanded={isOpen}
-                  className="flex items-center gap-1 py-2 text-[#1C201E]/85 hover:text-[#1A3C2F] transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F]"
+                  className={`flex items-center gap-1 py-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F] ${
+                    isGroupActive
+                      ? 'text-[#1A3C2F]'
+                      : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                  }`}
                 >
                   <span>{t(group.labelKey)}</span>
                   <ChevronDown
@@ -209,9 +239,6 @@ export function Header() {
         <div className="lg:hidden absolute inset-x-0 top-full h-[calc(100dvh-4rem)] bg-white overflow-y-auto border-t border-[#1C201E]/10 z-50">
           <div className="px-6 py-6 space-y-6">
             <div className="flex flex-col gap-3 pb-5 border-b border-[#1C201E]/10">
-              <Link to="/" className="text-base font-medium text-[#1A3C2F] py-1">
-                {t('common.home')}
-              </Link>
               <Link
                 to="/custom-trip"
                 className="w-full text-center px-5 py-3 text-sm font-medium bg-[#1A3C2F] text-white"
@@ -223,6 +250,21 @@ export function Header() {
                 className="w-full text-center px-5 py-3 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F]"
               >
                 {t('common.requestInquiry')}
+              </Link>
+            </div>
+
+            <div className="pb-4 border-b border-[#1C201E]/8">
+              <Link
+                to="/"
+                onClick={handleHomeClick}
+                aria-current={isHomeActive ? 'page' : undefined}
+                className={`block py-1 font-display text-sm font-semibold transition-colors ${
+                  isHomeActive
+                    ? 'text-[#1A3C2F]'
+                    : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                }`}
+              >
+                {t('common.home')}
               </Link>
             </div>
 
