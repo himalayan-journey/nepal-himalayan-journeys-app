@@ -29,23 +29,7 @@ const resolvedFirebaseConfig = {
   appId: import.meta.env.VITE_FIREBASE_APP_ID || DEFAULT_FIREBASE_CONFIG.appId,
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || DEFAULT_FIREBASE_CONFIG.measurementId,
 };
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
-    firebaseAppletConfig.storageBucket ||
-    DEFAULT_FIREBASE_CONFIG.storageBucket,
-  messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
-    firebaseAppletConfig.messagingSenderId ||
-    DEFAULT_FIREBASE_CONFIG.messagingSenderId,
-  appId:
-    import.meta.env.VITE_FIREBASE_APP_ID ||
-    firebaseAppletConfig.appId ||
-    DEFAULT_FIREBASE_CONFIG.appId,
-  measurementId:
-    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
-    firebaseAppletConfig.measurementId ||
-    DEFAULT_FIREBASE_CONFIG.measurementId,
-};
-
+    
 const rawDatabaseId =
   import.meta.env.VITE_FIREBASE_DATABASE_ID ||
   firebaseAppletConfig.firestoreDatabaseId ||
