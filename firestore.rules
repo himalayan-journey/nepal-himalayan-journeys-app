@@ -255,19 +255,26 @@ service cloud.firestore {
           'difficulty', 'indicativePriceNpr', 'published', 'createdAt', 'updatedAt'
         ]) &&
         data.keys().hasOnly([
-          'slug', 'packageCode', 'title', 'category', 'tourCategory', 'trekkingRegionGroup',
-          'destinationSlug', 'region', 'shortDescription', 'overview', 'highlights',
-          'durationDays', 'durationNights', 'difficulty', 'maxAltitudeM',
-          'walkingHoursPerDay', 'totalDistanceKm', 'distanceVerified', 'startPoint',
-          'endPoint', 'requiredPermits', 'guidePorterInfo', 'weatherInfo',
+          'slug', 'packageCode', 'title', 'category', 'tourCategory', 'subcategory', 'packageType',
+          'trekkingRegionGroup', 'country', 'province', 'district', 'destinationSlug', 'region',
+          'shortDescription', 'overview', 'highlights', 'specialExperiences', 'culturalActivities',
+          'adventureActivities', 'durationDays', 'durationNights', 'difficulty', 'fitnessLevel',
+          'ageRestrictions', 'requiredDocuments', 'maxAltitudeM', 'walkingHoursPerDay',
+          'totalDistanceKm', 'distanceVerified', 'startPoint', 'endPoint', 'requiredPermits',
+          'entranceFees', 'guideInfo', 'porterInfo', 'guidePorterInfo', 'weatherInfo',
           'physicalPreparation', 'packingList', 'safetyInfo', 'altitudeAwareness',
           'insuranceRequirements', 'groupSize', 'minGroupSize', 'maxGroupSize',
-          'tourType', 'bestSeason', 'departureDates', 'indicativePriceNpr',
-          'priceCurrency', 'priceVerified', 'priceNote', 'availabilityStatus',
-          'availabilityVerified', 'transportation', 'accommodation', 'meals',
-          'activities', 'inclusions', 'exclusions', 'bookingConditions',
-          'cancellationPolicy', 'itinerary', 'routePoints', 'imageUrl', 'galleryImages',
-          'relatedDestinationSlugs', 'faqs', 'featured', 'published', 'archived',
+          'suitableTravelers', 'tourType', 'departureType', 'bestSeason', 'availableMonths',
+          'departureDates', 'indicativePriceNpr', 'priceCurrency', 'priceVerified', 'priceNote',
+          'childPrice', 'singleSupplement', 'discountPercent', 'discountNote',
+          'advancePaymentPercent', 'advancePaymentNote', 'seasonalPricing',
+          'availabilityStatus', 'availabilityVerified', 'bookingDeadline', 'transportation',
+          'accommodation', 'meals', 'activities', 'optionalActivities', 'addOnServices',
+          'additionalPackages', 'upgradeOptions', 'inclusions', 'exclusions',
+          'bookingConditions', 'cancellationPolicy', 'refundPolicy', 'itinerary', 'routePoints',
+          'mapLocation', 'imageUrl', 'galleryImages', 'videoUrl', 'brochurePdfUrl',
+          'relatedDestinationSlugs', 'faqs', 'seoTitle', 'seoDescription', 'seoKeywords',
+          'status', 'featured', 'published', 'archived', 'createdBy', 'updatedBy',
           'createdAt', 'updatedAt'
         ]) &&
         data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9-]+$') &&
@@ -275,59 +282,113 @@ service cloud.firestore {
         data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
         data.category in ['tour', 'trekking', 'adventure', 'wildlife', 'pilgrimage', 'international'] &&
         isOptionalString(data, 'tourCategory', 100) &&
+        isOptionalString(data, 'subcategory', 100) &&
+        isOptionalString(data, 'packageType', 80) &&
         isOptionalString(data, 'trekkingRegionGroup', 80) &&
+        isOptionalString(data, 'country', 80) &&
+        isOptionalString(data, 'province', 100) &&
+        isOptionalString(data, 'district', 100) &&
         isOptionalString(data, 'destinationSlug', 100) &&
         data.region is string && data.region.size() <= 100 &&
         isOptionalString(data, 'shortDescription', 400) &&
         isOptionalString(data, 'overview', 4000) &&
-        isValidStringList(data, 'highlights', 20) &&
-        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 60 &&
+        isValidStringList(data, 'highlights', 25) &&
+        isValidStringList(data, 'specialExperiences', 20) &&
+        isValidStringList(data, 'culturalActivities', 20) &&
+        isValidStringList(data, 'adventureActivities', 20) &&
+        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 120 &&
         isOptionalNumber(data, 'durationNights') &&
         data.difficulty in ['Easy', 'Moderate', 'Challenging', 'Strenuous', 'Not Applicable'] &&
+        isOptionalString(data, 'fitnessLevel', 120) &&
+        isOptionalString(data, 'ageRestrictions', 200) &&
+        isValidStringList(data, 'requiredDocuments', 20) &&
         isOptionalNumber(data, 'maxAltitudeM') &&
         isOptionalString(data, 'walkingHoursPerDay', 100) &&
         isOptionalNumber(data, 'totalDistanceKm') &&
         isOptionalBool(data, 'distanceVerified') &&
         isOptionalString(data, 'startPoint', 160) &&
         isOptionalString(data, 'endPoint', 160) &&
-        isValidStringList(data, 'requiredPermits', 15) &&
+        isValidStringList(data, 'requiredPermits', 20) &&
+        isOptionalString(data, 'entranceFees', 400) &&
+        isOptionalString(data, 'guideInfo', 600) &&
+        isOptionalString(data, 'porterInfo', 600) &&
         isOptionalString(data, 'guidePorterInfo', 1000) &&
         isOptionalString(data, 'weatherInfo', 1000) &&
         isOptionalString(data, 'physicalPreparation', 1000) &&
-        isValidStringList(data, 'packingList', 30) &&
+        isValidStringList(data, 'packingList', 35) &&
         isOptionalString(data, 'safetyInfo', 1200) &&
         isOptionalString(data, 'altitudeAwareness', 1200) &&
         isOptionalString(data, 'insuranceRequirements', 1000) &&
         isOptionalString(data, 'groupSize', 60) &&
         isOptionalNumber(data, 'minGroupSize') &&
         isOptionalNumber(data, 'maxGroupSize') &&
+        isValidStringList(data, 'suitableTravelers', 15) &&
         (!('tourType' in data) || data.tourType in ['group', 'private', 'both']) &&
+        isOptionalString(data, 'departureType', 80) &&
         isOptionalString(data, 'bestSeason', 100) &&
+        isValidStringList(data, 'availableMonths', 12) &&
         isValidStringList(data, 'departureDates', 30) &&
         data.indicativePriceNpr is number && data.indicativePriceNpr >= 0 && data.indicativePriceNpr <= 50000000 &&
         (!('priceCurrency' in data) || data.priceCurrency in ['NPR', 'USD', 'EUR', 'GBP', 'INR']) &&
         isOptionalBool(data, 'priceVerified') &&
         isOptionalString(data, 'priceNote', 200) &&
+        isOptionalNumber(data, 'childPrice') &&
+        isOptionalNumber(data, 'singleSupplement') &&
+        isOptionalNumber(data, 'discountPercent') &&
+        isOptionalString(data, 'discountNote', 200) &&
+        isOptionalNumber(data, 'advancePaymentPercent') &&
+        isOptionalString(data, 'advancePaymentNote', 200) &&
+        isBoundedList(data, 'seasonalPricing', 12) &&
         (!('availabilityStatus' in data) || data.availabilityStatus in ['open', 'limited', 'on_request', 'sold_out']) &&
         isOptionalBool(data, 'availabilityVerified') &&
+        isOptionalString(data, 'bookingDeadline', 120) &&
         isOptionalString(data, 'transportation', 300) &&
         isOptionalString(data, 'accommodation', 300) &&
         isOptionalString(data, 'meals', 300) &&
-        isValidStringList(data, 'activities', 20) &&
-        isValidStringList(data, 'inclusions', 25) &&
-        isValidStringList(data, 'exclusions', 25) &&
+        isValidStringList(data, 'activities', 25) &&
+        isValidStringList(data, 'optionalActivities', 25) &&
+        isBoundedList(data, 'addOnServices', 25) &&
+        isValidStringList(data, 'additionalPackages', 15) &&
+        isValidStringList(data, 'upgradeOptions', 20) &&
+        isValidStringList(data, 'inclusions', 35) &&
+        isValidStringList(data, 'exclusions', 35) &&
         isOptionalString(data, 'bookingConditions', 1500) &&
         isOptionalString(data, 'cancellationPolicy', 1500) &&
-        isBoundedList(data, 'itinerary', 60) &&
-        isBoundedList(data, 'routePoints', 30) &&
+        isOptionalString(data, 'refundPolicy', 1500) &&
+        isBoundedList(data, 'itinerary', 120) &&
+        isBoundedList(data, 'routePoints', 35) &&
+        isOptionalString(data, 'mapLocation', 240) &&
         isOptionalString(data, 'imageUrl', 500) &&
-        isValidStringList(data, 'galleryImages', 15) &&
-        isValidStringList(data, 'relatedDestinationSlugs', 15) &&
-        isBoundedList(data, 'faqs', 15) &&
+        isValidStringList(data, 'galleryImages', 20) &&
+        isOptionalString(data, 'videoUrl', 500) &&
+        isOptionalString(data, 'brochurePdfUrl', 500) &&
+        isValidStringList(data, 'relatedDestinationSlugs', 20) &&
+        isBoundedList(data, 'faqs', 20) &&
+        isOptionalString(data, 'seoTitle', 160) &&
+        isOptionalString(data, 'seoDescription', 320) &&
+        isOptionalString(data, 'seoKeywords', 320) &&
+        (!('status' in data) || data.status in ['draft', 'published', 'paused', 'archived']) &&
         isOptionalBool(data, 'featured') &&
         data.published is bool &&
         isOptionalBool(data, 'archived') &&
+        isOptionalString(data, 'createdBy', 160) &&
+        isOptionalString(data, 'updatedBy', 160) &&
         data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPackageService(data) {
+      return data.keys().hasAll(['name', 'serviceType', 'order', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'serviceType', 'description', 'defaultPrice', 'currency', 'order', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+        data.serviceType in [
+          'included', 'excluded', 'optional_activity', 'addon', 'upgrade',
+          'accommodation', 'transportation', 'meals', 'guide', 'porter', 'permit', 'entrance_fee'
+        ] &&
+        isOptionalString(data, 'description', 400) &&
+        isOptionalNumber(data, 'defaultPrice') &&
+        (!('currency' in data) || data.currency in ['NPR', 'USD', 'EUR', 'GBP', 'INR']) &&
+        data.order is number &&
         data.updatedAt is timestamp;
     }
 
@@ -832,22 +893,42 @@ service cloud.firestore {
       allow update: if isValidId(packageId) && isValidPackage(incoming()) &&
         incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && canManagePackages() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'slug', 'packageCode', 'title', 'category', 'tourCategory', 'trekkingRegionGroup',
-          'destinationSlug', 'region', 'shortDescription', 'overview', 'highlights',
-          'durationDays', 'durationNights', 'difficulty', 'maxAltitudeM',
-          'walkingHoursPerDay', 'totalDistanceKm', 'distanceVerified', 'startPoint',
-          'endPoint', 'requiredPermits', 'guidePorterInfo', 'weatherInfo',
+          'slug', 'packageCode', 'title', 'category', 'tourCategory', 'subcategory', 'packageType',
+          'trekkingRegionGroup', 'country', 'province', 'district', 'destinationSlug', 'region',
+          'shortDescription', 'overview', 'highlights', 'specialExperiences', 'culturalActivities',
+          'adventureActivities', 'durationDays', 'durationNights', 'difficulty', 'fitnessLevel',
+          'ageRestrictions', 'requiredDocuments', 'maxAltitudeM', 'walkingHoursPerDay',
+          'totalDistanceKm', 'distanceVerified', 'startPoint', 'endPoint', 'requiredPermits',
+          'entranceFees', 'guideInfo', 'porterInfo', 'guidePorterInfo', 'weatherInfo',
           'physicalPreparation', 'packingList', 'safetyInfo', 'altitudeAwareness',
           'insuranceRequirements', 'groupSize', 'minGroupSize', 'maxGroupSize',
-          'tourType', 'bestSeason', 'departureDates', 'indicativePriceNpr',
-          'priceCurrency', 'priceVerified', 'priceNote', 'availabilityStatus',
-          'availabilityVerified', 'transportation', 'accommodation', 'meals',
-          'activities', 'inclusions', 'exclusions', 'bookingConditions',
-          'cancellationPolicy', 'itinerary', 'routePoints', 'imageUrl', 'galleryImages',
-          'relatedDestinationSlugs', 'faqs', 'featured', 'published', 'archived',
+          'suitableTravelers', 'tourType', 'departureType', 'bestSeason', 'availableMonths',
+          'departureDates', 'indicativePriceNpr', 'priceCurrency', 'priceVerified', 'priceNote',
+          'childPrice', 'singleSupplement', 'discountPercent', 'discountNote',
+          'advancePaymentPercent', 'advancePaymentNote', 'seasonalPricing',
+          'availabilityStatus', 'availabilityVerified', 'bookingDeadline', 'transportation',
+          'accommodation', 'meals', 'activities', 'optionalActivities', 'addOnServices',
+          'additionalPackages', 'upgradeOptions', 'inclusions', 'exclusions',
+          'bookingConditions', 'cancellationPolicy', 'refundPolicy', 'itinerary', 'routePoints',
+          'mapLocation', 'imageUrl', 'galleryImages', 'videoUrl', 'brochurePdfUrl',
+          'relatedDestinationSlugs', 'faqs', 'seoTitle', 'seoDescription', 'seoKeywords',
+          'status', 'featured', 'published', 'archived', 'createdBy', 'updatedBy',
           'updatedAt'
         ]);
       allow delete: if isValidId(packageId) && canManagePackages();
+    }
+
+    match /packageServices/{serviceId} {
+      allow get: if isValidId(serviceId) && (canManagePackages() || isAdmin());
+      allow list: if canManagePackages() || isAdmin();
+      allow create: if isValidId(serviceId) && isValidPackageService(incoming()) &&
+        incoming().updatedAt == request.time && canManagePackages();
+      allow update: if isValidId(serviceId) && isValidPackageService(incoming()) &&
+        incoming().updatedAt == request.time && canManagePackages() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'serviceType', 'description', 'defaultPrice', 'currency', 'order', 'updatedAt'
+        ]);
+      allow delete: if isValidId(serviceId) && canManagePackages();
     }
 
     match /adventureActivities/{activityId} {

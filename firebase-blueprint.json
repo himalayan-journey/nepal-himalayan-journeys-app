@@ -372,9 +372,29 @@
           "type": "string",
           "maxLength": 100
         },
+        "subcategory": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "packageType": {
+          "type": "string",
+          "maxLength": 80
+        },
         "trekkingRegionGroup": {
           "type": "string",
           "maxLength": 80
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "province": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "district": {
+          "type": "string",
+          "maxLength": 100
         },
         "destinationSlug": {
           "type": "string",
@@ -393,6 +413,15 @@
           "maxLength": 4000
         },
         "highlights": {
+          "type": "array"
+        },
+        "specialExperiences": {
+          "type": "array"
+        },
+        "culturalActivities": {
+          "type": "array"
+        },
+        "adventureActivities": {
           "type": "array"
         },
         "durationDays": {
@@ -519,6 +548,66 @@
         "availabilityVerified": {
           "type": "boolean"
         },
+        "suitableTravelers": {
+          "type": "array"
+        },
+        "fitnessLevel": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "ageRestrictions": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "requiredDocuments": {
+          "type": "array"
+        },
+        "entranceFees": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "guideInfo": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "porterInfo": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "departureType": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "availableMonths": {
+          "type": "array"
+        },
+        "childPrice": {
+          "type": "number"
+        },
+        "singleSupplement": {
+          "type": "number"
+        },
+        "discountPercent": {
+          "type": "number"
+        },
+        "discountNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "advancePaymentPercent": {
+          "type": "number"
+        },
+        "advancePaymentNote": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "seasonalPricing": {
+          "type": "array"
+        },
+        "bookingDeadline": {
+          "type": "string",
+          "maxLength": 120
+        },
         "transportation": {
           "type": "string",
           "maxLength": 300
@@ -532,6 +621,18 @@
           "maxLength": 300
         },
         "activities": {
+          "type": "array"
+        },
+        "optionalActivities": {
+          "type": "array"
+        },
+        "addOnServices": {
+          "type": "array"
+        },
+        "additionalPackages": {
+          "type": "array"
+        },
+        "upgradeOptions": {
           "type": "array"
         },
         "inclusions": {
@@ -548,11 +649,19 @@
           "type": "string",
           "maxLength": 1500
         },
+        "refundPolicy": {
+          "type": "string",
+          "maxLength": 1500
+        },
         "itinerary": {
           "type": "array"
         },
         "routePoints": {
           "type": "array"
+        },
+        "mapLocation": {
+          "type": "string",
+          "maxLength": 240
         },
         "imageUrl": {
           "type": "string",
@@ -561,11 +670,40 @@
         "galleryImages": {
           "type": "array"
         },
+        "videoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "brochurePdfUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
         "relatedDestinationSlugs": {
           "type": "array"
         },
         "faqs": {
           "type": "array"
+        },
+        "seoTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "seoDescription": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "seoKeywords": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "draft",
+            "published",
+            "paused",
+            "archived"
+          ]
         },
         "featured": {
           "type": "boolean"
@@ -575,6 +713,14 @@
         },
         "archived": {
           "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
         },
         "createdAt": {
           "type": "string",
@@ -595,6 +741,65 @@
         "indicativePriceNpr",
         "published",
         "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PackageService": {
+      "title": "PackageService",
+      "description": "Reusable service, inclusion, exclusion, permit, or add-on template managed by admins.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "serviceType": {
+          "type": "string",
+          "enum": [
+            "included",
+            "excluded",
+            "optional_activity",
+            "addon",
+            "upgrade",
+            "accommodation",
+            "transportation",
+            "meals",
+            "guide",
+            "porter",
+            "permit",
+            "entrance_fee"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "defaultPrice": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "NPR",
+            "USD",
+            "EUR",
+            "GBP",
+            "INR"
+          ]
+        },
+        "order": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "name",
+        "serviceType",
+        "order",
         "updatedAt"
       ]
     },
@@ -2107,6 +2312,12 @@
         "$ref": "#/entities/Package"
       },
       "description": "Tour, trekking, adventure, wildlife, pilgrimage, and international packages."
+    },
+    "/packageServices/{serviceId}": {
+      "schema": {
+        "$ref": "#/entities/PackageService"
+      },
+      "description": "Reusable service presets for package authoring."
     },
     "/adventureActivities/{activityId}": {
       "schema": {

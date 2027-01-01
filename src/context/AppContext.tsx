@@ -59,6 +59,7 @@ import {
   testFirestoreConnection,
 } from '../lib/firebase';
 import { normalizeAdminRole } from '../lib/adminRbac';
+import { normalizePackageStatus } from '../lib/packageHelpers';
 import { syncGscVerificationMeta } from '../lib/analytics';
 import { isSafeHttpOrRelativeUrl, resolveAssetUrl } from '../lib/firestoreValidation';
 import {
@@ -274,8 +275,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (!pkgSnap.empty) {
         const pkgs = pkgSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<TravelPackage, 'id'>) }))
-          .filter((p) => !p.archived);
+          .map((d) => {
+            const raw = { id: d.id, ...(d.data() as Omit<TravelPackage, 'id'>) };
+            return { ...raw, status: normalizePackageStatus(raw) };
+          })
+          .filter((p) => !p.archived && p.status === 'published');
         setPackages(pkgs);
         foundLive = true;
       }

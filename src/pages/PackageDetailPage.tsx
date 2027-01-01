@@ -20,13 +20,29 @@ import { formatIndicativePrice } from '../lib/currency';
 import { exportItineraryToPdf } from '../lib/itineraryPdf';
 import { getPackageCategoryName } from '../data/packageCategories';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
-import { resolveAssetUrl } from '../lib/firestoreValidation';
+import {
+  isSafeHttpOrRelativeUrl,
+  resolveAssetUrl,
+  toSafeVideoEmbedUrl,
+} from '../lib/firestoreValidation';
+import { CurrencyCode } from '../types';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SafeImage } from '../components/SafeImage';
 import { RouteMap } from '../components/RouteMap';
 import { InquiryForm } from '../components/InquiryForm';
 import { PackageCard } from '../components/PackageCard';
 import { ItineraryTimeline } from '../components/ItineraryTimeline';
+
+function formatPackageAmount(
+  amount: number,
+  packageCurrency: string | undefined,
+  displayCurrency: CurrencyCode,
+): string {
+  if (packageCurrency && packageCurrency !== 'NPR') {
+    return `${packageCurrency} ${Math.round(amount).toLocaleString('en-US')}`;
+  }
+  return formatIndicativePrice(amount, displayCurrency);
+}
 
 export function PackageDetailPage() {
   const { slug } = useParams();
@@ -84,8 +100,13 @@ export function PackageDetailPage() {
   );
 
   usePageSeo({
-    title: pkg ? pkg.title : t('meta.packageNotFound.title'),
-    description: pkg?.shortDescription ?? pkg?.overview ?? t('meta.packageNotFound.description'),
+    title: pkg ? (pkg.seoTitle || pkg.title) : t('meta.packageNotFound.title'),
+    description:
+      pkg?.seoDescription ||
+      pkg?.shortDescription ||
+      pkg?.overview ||
+      t('meta.packageNotFound.description'),
+    keywords: pkg?.seoKeywords || undefined,
     brandName: settings.companyName,
     canonicalBase: settings.siteCanonicalUrl,
     image: pkg?.imageUrl || settings.seoDefaultImage,
@@ -123,6 +144,23 @@ export function PackageDetailPage() {
     linkedItinerary && linkedItinerary.days.length > 0
       ? linkedItinerary.days
       : (pkg.itinerary ?? []);
+
+  const safeVideoEmbed = toSafeVideoEmbedUrl(pkg.videoUrl);
+  const safeBrochureUrl =
+    pkg.brochurePdfUrl && isSafeHttpOrRelativeUrl(pkg.brochurePdfUrl)
+      ? resolveAssetUrl(pkg.brochurePdfUrl)
+      : '';
+  const destinationHierarchy = [pkg.district, pkg.province, pkg.country].filter(Boolean).join(', ');
+  const additionalPackageLinks = (pkg.additionalPackages ?? []).map((token) => {
+    const matched = packages.find(
+      (cand) =>
+        cand.id !== pkg.id &&
+        (cand.slug === token ||
+          cand.packageCode === token ||
+          cand.title.toLowerCase() === token.toLowerCase()),
+    );
+    return { token, matched };
+  });
 
   const handleExportPdf = () => {
     exportItineraryToPdf({
@@ -181,8 +219,16 @@ export function PackageDetailPage() {
           </Link>
           <p className="text-sm text-[#F5F2EC]/85 mb-2 flex flex-wrap gap-x-2 gap-y-1">
             {categoryName && <span>{categoryName}</span>}
-            {categoryName && <span aria-hidden="true">·</span>}
+            {categoryName && pkg.subcategory && <span aria-hidden="true">·</span>}
+            {pkg.subcategory && <span>{pkg.subcategory}</span>}
+            {(categoryName || pkg.subcategory) && <span aria-hidden="true">·</span>}
             <span>{pkg.region}</span>
+            {pkg.packageType && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{pkg.packageType}</span>
+              </>
+            )}
             {pkg.packageCode && (
               <>
                 <span aria-hidden="true">·</span>
@@ -278,30 +324,106 @@ export function PackageDetailPage() {
             </div>
           )}
 
-          {/* Overview */}
-          <div>
-            <h2 className="font-display text-2xl text-[#1A3C2F] mb-3">
-              {t('packages.detail.overview')}
-            </h2>
+          {/* Overview & Optional Brochure */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.overview')}
+              </h2>
+              {safeBrochureUrl && (
+                <a
+                  href={safeBrochureUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {t('packages.detail.brochureDownload')}
+                </a>
+              )}
+            </div>
             <p className="text-base text-[#1C201E]/90 leading-relaxed whitespace-pre-line">
               {pkg.overview}
             </p>
           </div>
 
           {/* Tour Highlights */}
-          {pkg.highlights && pkg.highlights.length > 0 && (
-            <div className="space-y-4">
-              <h2 className="font-display text-2xl text-[#1A3C2F]">
-                {t('packages.detail.highlights')}
-              </h2>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#1C201E]">
-                {pkg.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-2.5 bg-[#F5F2EC]/70 p-4">
-                    <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
-                    <span className="leading-relaxed">{item}</span>
-                  </li>
-                ))}
-              </ul>
+          {Boolean(
+            pkg.highlights?.length ||
+              pkg.specialExperiences?.length ||
+              pkg.culturalActivities?.length ||
+              pkg.adventureActivities?.length,
+          ) && (
+            <div className="space-y-6">
+              {pkg.highlights && pkg.highlights.length > 0 && (
+                <div className="space-y-4">
+                  <h2 className="font-display text-2xl text-[#1A3C2F]">
+                    {t('packages.detail.highlights')}
+                  </h2>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm text-[#1C201E]">
+                    {pkg.highlights.map((item) => (
+                      <li key={item} className="flex items-start gap-2.5 bg-[#F5F2EC]/70 p-4">
+                        <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                        <span className="leading-relaxed">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {Boolean(
+                pkg.specialExperiences?.length ||
+                  pkg.culturalActivities?.length ||
+                  pkg.adventureActivities?.length,
+              ) && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-sm pt-2">
+                  {pkg.specialExperiences && pkg.specialExperiences.length > 0 && (
+                    <div className="bg-[#FAF8F4] border border-[#1C201E]/8 p-5 space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1E4D6B]">
+                        {t('packages.detail.specialExperiences')}
+                      </h3>
+                      <ul className="space-y-1.5 text-[#1C201E]">
+                        {pkg.specialExperiences.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-1" aria-hidden="true" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {pkg.culturalActivities && pkg.culturalActivities.length > 0 && (
+                    <div className="bg-[#FAF8F4] border border-[#1C201E]/8 p-5 space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1E4D6B]">
+                        {t('packages.detail.culturalActivities')}
+                      </h3>
+                      <ul className="space-y-1.5 text-[#1C201E]">
+                        {pkg.culturalActivities.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-1" aria-hidden="true" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                  {pkg.adventureActivities && pkg.adventureActivities.length > 0 && (
+                    <div className="bg-[#FAF8F4] border border-[#1C201E]/8 p-5 space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1E4D6B]">
+                        {t('packages.detail.adventureActivities')}
+                      </h3>
+                      <ul className="space-y-1.5 text-[#1C201E]">
+                        {pkg.adventureActivities.map((item) => (
+                          <li key={item} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-1" aria-hidden="true" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
 
@@ -311,16 +433,60 @@ export function PackageDetailPage() {
               {t('packages.detail.packageInfo')}
             </h2>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 border-t border-b border-[#1C201E]/10 py-6 text-sm">
+              {destinationHierarchy && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">
+                    {t('packages.detail.countryProvinceDistrict')}
+                  </dt>
+                  <dd className="text-[#1C201E] font-medium">{destinationHierarchy}</dd>
+                </div>
+              )}
+              {pkg.subcategory && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.subcategory')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{pkg.subcategory}</dd>
+                </div>
+              )}
+              {pkg.packageType && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.packageType')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{pkg.packageType}</dd>
+                </div>
+              )}
               {pkg.tourType && (
                 <div>
                   <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.tourType')}</dt>
                   <dd className="text-[#1C201E] font-medium">{t(`common.tourTypes.${pkg.tourType}`)}</dd>
                 </div>
               )}
+              {pkg.departureType && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.departureType')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{pkg.departureType}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.groupSize')}</dt>
                 <dd className="text-[#1C201E] font-medium tabular-nums">{groupRangeLabel}</dd>
               </div>
+              {pkg.suitableTravelers && pkg.suitableTravelers.length > 0 && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.suitableTravelers')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.suitableTravelers.join(' · ')}</dd>
+                </div>
+              )}
+              {pkg.availableMonths && pkg.availableMonths.length > 0 && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.availableMonths')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{pkg.availableMonths.join(', ')}</dd>
+                </div>
+              )}
+              {pkg.bookingDeadline && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.bookingDeadline')}</dt>
+                  <dd className="text-[#1C201E] font-medium">{pkg.bookingDeadline}</dd>
+                </div>
+              )}
               {pkg.transportation && (
                 <div>
                   <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.transportation')}</dt>
@@ -337,6 +503,12 @@ export function PackageDetailPage() {
                 <div>
                   <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.meals')}</dt>
                   <dd className="text-[#1C201E] leading-relaxed">{pkg.meals}</dd>
+                </div>
+              )}
+              {pkg.entranceFees && (
+                <div>
+                  <dt className="text-xs text-[#5A625D] mb-0.5">{t('packages.detail.entranceFees')}</dt>
+                  <dd className="text-[#1C201E] leading-relaxed">{pkg.entranceFees}</dd>
                 </div>
               )}
               {pkg.activities && pkg.activities.length > 0 && (
@@ -384,18 +556,121 @@ export function PackageDetailPage() {
             </dl>
           </div>
 
-          {/* Trekking Specifications: Permits, Guide/Porter, Weather, Prep, Packing, Safety, Altitude & Insurance */}
-          {(pkg.requiredPermits?.length ||
-            pkg.guidePorterInfo ||
-            pkg.weatherInfo ||
-            pkg.physicalPreparation ||
-            pkg.packingList?.length ||
-            pkg.safetyInfo ||
-            pkg.altitudeAwareness ||
-            pkg.insuranceRequirements) && (
+          {/* Optional Activities, Add-on Services, Upgrades & Combinable Packages */}
+          {Boolean(
+            pkg.optionalActivities?.length ||
+              pkg.addOnServices?.length ||
+              pkg.upgradeOptions?.length ||
+              additionalPackageLinks.length > 0,
+          ) && (
+            <div className="space-y-6 pt-2">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                {pkg.optionalActivities && pkg.optionalActivities.length > 0 && (
+                  <div className="bg-[#FAF8F4] border border-[#1C201E]/8 p-5 space-y-2.5">
+                    <h3 className="font-display text-lg text-[#1A3C2F]">
+                      {t('packages.detail.optionalActivities')}
+                    </h3>
+                    <ul className="space-y-1.5 text-[#1C201E]">
+                      {pkg.optionalActivities.map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-1" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {pkg.upgradeOptions && pkg.upgradeOptions.length > 0 && (
+                  <div className="bg-[#FAF8F4] border border-[#1C201E]/8 p-5 space-y-2.5">
+                    <h3 className="font-display text-lg text-[#1A3C2F]">
+                      {t('packages.detail.upgradeOptions')}
+                    </h3>
+                    <ul className="space-y-1.5 text-[#1C201E]">
+                      {pkg.upgradeOptions.map((item) => (
+                        <li key={item} className="flex items-start gap-2">
+                          <Check className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-1" aria-hidden="true" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+
+              {pkg.addOnServices && pkg.addOnServices.length > 0 && (
+                <div className="space-y-3">
+                  <h3 className="font-display text-xl text-[#1A3C2F]">
+                    {t('packages.detail.addOnServices')}
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+                    {pkg.addOnServices.map((svc, idx) => (
+                      <div key={`${svc.name}-${idx}`} className="border border-[#1C201E]/10 bg-white p-4 space-y-1">
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="font-semibold text-[#1C201E]">{svc.name}</p>
+                          {hasVerifiedPrice && svc.price !== undefined && svc.price > 0 && (
+                            <span className="text-xs font-medium text-[#1E4D6B] tabular-nums shrink-0">
+                              {formatPackageAmount(svc.price, svc.currency || pkg.priceCurrency, currency)}
+                            </span>
+                          )}
+                        </div>
+                        {svc.description && (
+                          <p className="text-xs text-[#5A625D] leading-relaxed">{svc.description}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {additionalPackageLinks.length > 0 && (
+                <div className="space-y-2.5 text-sm">
+                  <h3 className="font-display text-xl text-[#1A3C2F]">
+                    {t('packages.detail.additionalPackages')}
+                  </h3>
+                  <div className="flex flex-wrap gap-3">
+                    {additionalPackageLinks.map(({ token, matched }) =>
+                      matched ? (
+                        <Link
+                          key={token}
+                          to={`/packages/${matched.slug}`}
+                          className="text-sm text-[#1E4D6B] hover:text-[#1A3C2F] underline underline-offset-4"
+                        >
+                          {matched.title}
+                        </Link>
+                      ) : (
+                        <span key={token} className="text-sm text-[#5A625D]">
+                          {token}
+                        </span>
+                      ),
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Trekking Specifications & Traveler Requirements */}
+          {Boolean(
+            pkg.requiredPermits?.length ||
+              pkg.guideInfo ||
+              pkg.porterInfo ||
+              pkg.guidePorterInfo ||
+              pkg.fitnessLevel ||
+              pkg.ageRestrictions ||
+              pkg.requiredDocuments?.length ||
+              pkg.weatherInfo ||
+              pkg.physicalPreparation ||
+              pkg.packingList?.length ||
+              pkg.safetyInfo ||
+              pkg.altitudeAwareness ||
+              pkg.insuranceRequirements,
+          ) && (
             <div className="space-y-8 pt-2">
               <h2 className="font-display text-2xl text-[#1A3C2F]">
-                {t('packages.detail.trekSpecs.heading')}
+                {pkg.category === 'trekking'
+                  ? t('packages.detail.trekSpecs.heading')
+                  : t('packages.detail.trekSpecs.tourHeading')}
               </h2>
 
               <dl className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 text-sm leading-relaxed">
@@ -414,6 +689,38 @@ export function PackageDetailPage() {
                         ))}
                       </ul>
                     </dd>
+                  </div>
+                )}
+                {pkg.fitnessLevel && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.fitnessLevel')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.fitnessLevel}</dd>
+                  </div>
+                )}
+                {pkg.ageRestrictions && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.ageRestrictions')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.ageRestrictions}</dd>
+                  </div>
+                )}
+                {pkg.guideInfo && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.guide')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.guideInfo}</dd>
+                  </div>
+                )}
+                {pkg.porterInfo && (
+                  <div className="space-y-1.5">
+                    <dt className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.porter')}
+                    </dt>
+                    <dd className="text-[#5A625D]">{pkg.porterInfo}</dd>
                   </div>
                 )}
                 {pkg.guidePorterInfo && (
@@ -466,6 +773,22 @@ export function PackageDetailPage() {
                 )}
               </dl>
 
+              {pkg.requiredDocuments && pkg.requiredDocuments.length > 0 && (
+                <div className="space-y-3 border-t border-[#1C201E]/10 pt-6">
+                  <h3 className="font-display text-xl text-[#1A3C2F]">
+                    {t('packages.detail.requiredDocuments')}
+                  </h3>
+                  <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm text-[#1C201E]">
+                    {pkg.requiredDocuments.map((docItem) => (
+                      <li key={docItem} className="flex items-start gap-2">
+                        <Check className="w-4 h-4 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                        <span>{docItem}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {pkg.packingList && pkg.packingList.length > 0 && (
                 <div className="space-y-3 border-t border-[#1C201E]/10 pt-6">
                   <h3 className="font-display text-xl text-[#1A3C2F]">
@@ -484,13 +807,40 @@ export function PackageDetailPage() {
             </div>
           )}
 
-          {/* Interactive Route Map */}
-          {pkg.routePoints && pkg.routePoints.length > 0 && (
+          {/* Safe Video Overview */}
+          {safeVideoEmbed && (
+            <div className="space-y-4">
+              <h2 className="font-display text-2xl text-[#1A3C2F]">
+                {t('packages.detail.videoHeading')}
+              </h2>
+              <div className="relative aspect-video bg-[#122920] overflow-hidden border border-[#1C201E]/10">
+                <iframe
+                  src={safeVideoEmbed}
+                  title={pkg.title}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                  loading="lazy"
+                  className="w-full h-full border-0"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Interactive Route Map & Map Location Summary */}
+          {((pkg.routePoints && pkg.routePoints.length > 0) || pkg.mapLocation) && (
             <div className="space-y-4">
               <h2 className="font-display text-2xl text-[#1A3C2F]">
                 {t('packages.detail.routeMap')}
               </h2>
-              <RouteMap points={pkg.routePoints} heightClass="h-[380px]" />
+              {pkg.mapLocation && (
+                <p className="text-sm text-[#5A625D]">
+                  <span className="font-medium text-[#1C201E]">{t('packages.detail.mapLocationLabel')}:</span>{' '}
+                  {pkg.mapLocation}
+                </p>
+              )}
+              {pkg.routePoints && pkg.routePoints.length > 0 && (
+                <RouteMap points={pkg.routePoints} heightClass="h-[380px]" />
+              )}
             </div>
           )}
 
@@ -580,7 +930,10 @@ export function PackageDetailPage() {
           </div>
 
           {/* Important Travel Information & FAQs */}
-          {(pkg.bookingConditions || pkg.cancellationPolicy || (pkg.faqs && pkg.faqs.length > 0)) && (
+          {(pkg.bookingConditions ||
+            pkg.cancellationPolicy ||
+            pkg.refundPolicy ||
+            (pkg.faqs && pkg.faqs.length > 0)) && (
             <div className="space-y-6 pt-4 border-t border-[#1C201E]/10">
               <h2 className="font-display text-2xl text-[#1A3C2F]">
                 {t('packages.detail.importantInfo')}
@@ -600,6 +953,14 @@ export function PackageDetailPage() {
                       {t('packages.detail.cancellationPolicy')}
                     </h3>
                     <p className="text-[#5A625D] whitespace-pre-line">{pkg.cancellationPolicy}</p>
+                  </div>
+                )}
+                {pkg.refundPolicy && (
+                  <div className="space-y-2 md:col-span-2">
+                    <h3 className="font-semibold text-[#1C201E]">
+                      {t('packages.detail.refundPolicy')}
+                    </h3>
+                    <p className="text-[#5A625D] whitespace-pre-line">{pkg.refundPolicy}</p>
                   </div>
                 )}
               </div>
@@ -721,11 +1082,69 @@ export function PackageDetailPage() {
                 <>
                   <p className="text-xs text-[#5A625D] mb-1">{t('packages.detail.verifiedPerPerson')}</p>
                   <p className="font-display text-3xl text-[#1A3C2F] tabular-nums">
-                    {formatIndicativePrice(pkg.indicativePriceNpr, currency)}
+                    {formatPackageAmount(pkg.indicativePriceNpr, pkg.priceCurrency, currency)}
                   </p>
+                  {pkg.discountPercent !== undefined && pkg.discountPercent > 0 && (
+                    <p className="text-xs font-medium text-[#1A3C2F] mt-1.5">
+                      {t('packages.detail.discountOffer')}: {pkg.discountPercent}% off
+                      {pkg.discountNote ? ` — ${pkg.discountNote}` : ''}
+                    </p>
+                  )}
                   <p className="text-xs text-[#5A625D] mt-2 leading-relaxed">
                     {pkg.priceNote ?? t('packages.detail.defaultPriceNote')}
                   </p>
+                  {((pkg.childPrice !== undefined && pkg.childPrice > 0) ||
+                    (pkg.singleSupplement !== undefined && pkg.singleSupplement > 0) ||
+                    (pkg.advancePaymentPercent !== undefined && pkg.advancePaymentPercent > 0)) && (
+                    <dl className="mt-4 pt-3 border-t border-[#1C201E]/10 space-y-1.5 text-xs">
+                      {pkg.childPrice !== undefined && pkg.childPrice > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#5A625D]">{t('packages.detail.childPrice')}</dt>
+                          <dd className="font-medium text-[#1C201E] tabular-nums">
+                            {formatPackageAmount(pkg.childPrice, pkg.priceCurrency, currency)}
+                          </dd>
+                        </div>
+                      )}
+                      {pkg.singleSupplement !== undefined && pkg.singleSupplement > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#5A625D]">{t('packages.detail.singleSupplement')}</dt>
+                          <dd className="font-medium text-[#1C201E] tabular-nums">
+                            {formatPackageAmount(pkg.singleSupplement, pkg.priceCurrency, currency)}
+                          </dd>
+                        </div>
+                      )}
+                      {pkg.advancePaymentPercent !== undefined && pkg.advancePaymentPercent > 0 && (
+                        <div className="flex justify-between gap-2">
+                          <dt className="text-[#5A625D]">{t('packages.detail.advancePayment')}</dt>
+                          <dd className="font-medium text-[#1C201E] text-right tabular-nums">
+                            {pkg.advancePaymentPercent}%
+                            {pkg.advancePaymentNote ? ` (${pkg.advancePaymentNote})` : ''}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  )}
+                  {pkg.seasonalPricing && pkg.seasonalPricing.length > 0 && (
+                    <div className="mt-4 pt-3 border-t border-[#1C201E]/10 space-y-2">
+                      <p className="text-xs font-medium text-[#1E4D6B]">
+                        {t('packages.detail.seasonalPricing')}
+                      </p>
+                      <ul className="space-y-1.5 text-xs">
+                        {pkg.seasonalPricing.map((tier, idx) => (
+                          <li key={`${tier.season}-${idx}`} className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="font-medium text-[#1C201E]">{tier.season}</span>
+                              {tier.months && <span className="text-[#5A625D]"> ({tier.months})</span>}
+                              {tier.note && <p className="text-[11px] text-[#5A625D]">{tier.note}</p>}
+                            </div>
+                            <span className="font-medium text-[#1A3C2F] tabular-nums shrink-0">
+                              {formatPackageAmount(tier.price, tier.currency || pkg.priceCurrency, currency)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </>
               ) : (
                 <>
@@ -733,7 +1152,7 @@ export function PackageDetailPage() {
                     {t('packages.detail.priceNotVerified')}
                   </p>
                   <p className="text-xs text-[#5A625D] mt-2 leading-relaxed">
-                    {t('packages.detail.priceNotVerifiedNote')}
+                    {pkg.priceNote ?? t('packages.detail.priceNotVerifiedNote')}
                   </p>
                 </>
               )}

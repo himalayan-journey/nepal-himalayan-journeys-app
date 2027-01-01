@@ -888,6 +888,7 @@ export function AdminDashboardPage() {
               packageCategories={packageCategories}
               usingLiveDatabase={usingLiveDatabase}
               refreshPublicContent={refreshAll}
+              onOpenDestinations={() => setActiveModule('destinations')}
               onFlash={flash}
               onError={setErrorMsg}
             />

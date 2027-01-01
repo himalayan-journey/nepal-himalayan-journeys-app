@@ -31,8 +31,18 @@ function matchesDuration(days: number, filter: DurationFilter): boolean {
   return days >= 9;
 }
 
-function matchesSeason(bestSeason: string | undefined, filter: SeasonFilter): boolean {
+function matchesSeason(
+  bestSeason: string | undefined,
+  availableMonths: string[] | undefined,
+  filter: SeasonFilter,
+): boolean {
   if (filter === 'all') return true;
+  if (availableMonths && availableMonths.length > 0) {
+    const lowerMonths = availableMonths.map((m) => m.toLowerCase());
+    if (SEASON_MONTHS[filter].some((m) => lowerMonths.some((lm) => lm.startsWith(m)))) {
+      return true;
+    }
+  }
   const hay = (bestSeason ?? '').toLowerCase();
   if (!hay) return false;
   if (hay.includes('year-round')) return true;
@@ -133,6 +143,11 @@ export function PackagesListPage({
           p.title.toLowerCase().includes(q) ||
           (p.packageCode ?? '').toLowerCase().includes(q) ||
           p.region.toLowerCase().includes(q) ||
+          (p.country ?? '').toLowerCase().includes(q) ||
+          (p.province ?? '').toLowerCase().includes(q) ||
+          (p.district ?? '').toLowerCase().includes(q) ||
+          (p.subcategory ?? '').toLowerCase().includes(q) ||
+          (p.packageType ?? '').toLowerCase().includes(q) ||
           (p.shortDescription ?? '').toLowerCase().includes(q) ||
           (p.overview ?? '').toLowerCase().includes(q),
       );
@@ -165,7 +180,7 @@ export function PackagesListPage({
     }
 
     if (seasonFilter !== 'all') {
-      result = result.filter((p) => matchesSeason(p.bestSeason, seasonFilter));
+      result = result.filter((p) => matchesSeason(p.bestSeason, p.availableMonths, seasonFilter));
     }
 
     if (tourTypeFilter !== 'all') {

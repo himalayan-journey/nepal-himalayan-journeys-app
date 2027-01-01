@@ -11,7 +11,7 @@ export const DEFAULT_ITINERARIES: ItineraryTemplate[] = [
       'A balanced Nepal itinerary linking Kathmandu Valley’s historic courtyards, Pokhara’s lakeside hills, and Chitwan’s buffer-zone forests. Travel durations, exact hotel tiers, distances, and elevation values should be confirmed by an administrator before finalizing guest quotations.',
     packageId: 'pkg-golden-triangle-nepal',
     packageSlug: 'kathmandu-pokhara-chitwan-tour',
-    packageTitle: 'Kathmandu, Pokhara & Chitwan Classic',
+    packageTitle: 'Kathmandu Pokhara Chitwan Tour – 7 Days',
     category: 'tour',
     region: 'Kathmandu · Pokhara · Chitwan',
     isTemplate: true,

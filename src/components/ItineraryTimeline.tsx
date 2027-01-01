@@ -128,6 +128,16 @@ export function ItineraryTimeline({
                           <span>{step.destination}</span>
                         </>
                       )}
+                      {(step.startTime || step.endTime) && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {step.startTime && step.endTime
+                              ? `${step.startTime} – ${step.endTime}`
+                              : step.startTime || step.endTime}
+                          </span>
+                        </>
+                      )}
                       {showElevation && step.altitudeM && (
                         <>
                           <span aria-hidden="true">·</span>
@@ -164,6 +174,8 @@ export function ItineraryTimeline({
                     {/* Structured Route & Logistics Grid */}
                     {(step.startPoint ||
                       step.endPoint ||
+                      step.startTime ||
+                      step.endTime ||
                       step.transportation ||
                       step.walkingDuration ||
                       step.drivingDuration ||
@@ -177,6 +189,19 @@ export function ItineraryTimeline({
                               <dt className="text-[#5A625D]">{t('itinerary.timeline.route')}</dt>
                               <dd className="text-[#1C201E] font-medium mt-0.5">
                                 {step.startPoint || '—'} → {step.endPoint || '—'}
+                              </dd>
+                            </div>
+                          </div>
+                        )}
+                        {(step.startTime || step.endTime) && (
+                          <div className="flex items-start gap-2">
+                            <Clock className="w-3.5 h-3.5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
+                            <div>
+                              <dt className="text-[#5A625D]">{t('itinerary.timeline.timeWindow')}</dt>
+                              <dd className="text-[#1C201E] font-medium mt-0.5 tabular-nums">
+                                {step.startTime && step.endTime
+                                  ? `${step.startTime} – ${step.endTime}`
+                                  : step.startTime || step.endTime}
                               </dd>
                             </div>
                           </div>

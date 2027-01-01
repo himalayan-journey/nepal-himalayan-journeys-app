@@ -101,6 +101,8 @@ export interface ItineraryDay {
   title: string;
   description: string;
   destination?: string;
+  startTime?: string;
+  endTime?: string;
   startPoint?: string;
   endPoint?: string;
   transportation?: string;
@@ -177,6 +179,48 @@ export type TrekkingRegionGroup =
   | 'Manaslu Region'
   | 'Mustang Region';
 
+export type PackageStatus = 'draft' | 'published' | 'paused' | 'archived';
+
+export interface SeasonalPriceTier {
+  season: string;
+  months?: string;
+  price: number;
+  currency?: CurrencyCode;
+  note?: string;
+}
+
+export interface PackageAddOnService {
+  name: string;
+  price?: number;
+  currency?: CurrencyCode;
+  description?: string;
+}
+
+export type PackageServiceType =
+  | 'included'
+  | 'excluded'
+  | 'optional_activity'
+  | 'addon'
+  | 'upgrade'
+  | 'accommodation'
+  | 'transportation'
+  | 'meals'
+  | 'guide'
+  | 'porter'
+  | 'permit'
+  | 'entrance_fee';
+
+export interface ReusablePackageService {
+  id: string;
+  name: string;
+  serviceType: PackageServiceType;
+  description?: string;
+  defaultPrice?: number;
+  currency?: CurrencyCode;
+  order: number;
+  updatedAt?: unknown;
+}
+
 export interface TravelPackage {
   id: string;
   slug: string;
@@ -184,15 +228,26 @@ export interface TravelPackage {
   title: string;
   category: PackageCategory;
   tourCategory?: string;
+  subcategory?: string;
+  packageType?: string;
   trekkingRegionGroup?: TrekkingRegionGroup;
+  country?: string;
+  province?: string;
+  district?: string;
   destinationSlug?: string;
   region: string;
   shortDescription?: string;
   overview?: string;
   highlights?: string[];
+  specialExperiences?: string[];
+  culturalActivities?: string[];
+  adventureActivities?: string[];
   durationDays: number;
   durationNights?: number;
   difficulty: DifficultyLevel | 'Not Applicable';
+  fitnessLevel?: string;
+  ageRestrictions?: string;
+  requiredDocuments?: string[];
   maxAltitudeM?: number;
   walkingHoursPerDay?: string;
   totalDistanceKm?: number;
@@ -200,6 +255,9 @@ export interface TravelPackage {
   startPoint?: string;
   endPoint?: string;
   requiredPermits?: string[];
+  entranceFees?: string;
+  guideInfo?: string;
+  porterInfo?: string;
   guidePorterInfo?: string;
   weatherInfo?: string;
   physicalPreparation?: string;
@@ -210,32 +268,57 @@ export interface TravelPackage {
   groupSize?: string;
   minGroupSize?: number;
   maxGroupSize?: number;
+  suitableTravelers?: string[];
   tourType?: TourType;
+  departureType?: string;
   bestSeason?: string;
+  availableMonths?: string[];
   departureDates?: string[];
   indicativePriceNpr: number;
   priceCurrency?: CurrencyCode;
   priceVerified?: boolean;
   priceNote?: string;
+  childPrice?: number;
+  singleSupplement?: number;
+  discountPercent?: number;
+  discountNote?: string;
+  advancePaymentPercent?: number;
+  advancePaymentNote?: string;
+  seasonalPricing?: SeasonalPriceTier[];
   availabilityStatus?: AvailabilityStatus;
   availabilityVerified?: boolean;
+  bookingDeadline?: string;
   transportation?: string;
   accommodation?: string;
   meals?: string;
   activities?: string[];
+  optionalActivities?: string[];
+  addOnServices?: PackageAddOnService[];
+  additionalPackages?: string[];
+  upgradeOptions?: string[];
   inclusions?: string[];
   exclusions?: string[];
   bookingConditions?: string;
   cancellationPolicy?: string;
+  refundPolicy?: string;
   itinerary?: ItineraryDay[];
   routePoints?: RoutePoint[];
+  mapLocation?: string;
   imageUrl?: string;
   galleryImages?: string[];
+  videoUrl?: string;
+  brochurePdfUrl?: string;
   relatedDestinationSlugs?: string[];
   faqs?: PackageFaq[];
+  seoTitle?: string;
+  seoDescription?: string;
+  seoKeywords?: string;
+  status?: PackageStatus;
   featured?: boolean;
   published: boolean;
   archived?: boolean;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
