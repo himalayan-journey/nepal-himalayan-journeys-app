@@ -346,19 +346,19 @@ async function createServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
+    const subpathBase = '/nepal-himalayan-journeys-app';
     if (fs.existsSync(distPath)) {
-      app.use(
-        '/assets',
-        express.static(path.join(distPath, 'assets'), {
-          maxAge: '30d',
-          immutable: true,
-        }),
-      );
-      app.use(
-        express.static(distPath, {
-          maxAge: '1h',
-        }),
-      );
+      const assetsStatic = express.static(path.join(distPath, 'assets'), {
+        maxAge: '30d',
+        immutable: true,
+      });
+      const rootStatic = express.static(distPath, {
+        maxAge: '1h',
+      });
+      app.use(`${subpathBase}/assets`, assetsStatic);
+      app.use('/assets', assetsStatic);
+      app.use(subpathBase, rootStatic);
+      app.use(rootStatic);
       app.get('*', (_req: Request, res: Response) => {
         res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distPath, 'index.html'));

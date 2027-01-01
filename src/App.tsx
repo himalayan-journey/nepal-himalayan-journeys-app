@@ -142,11 +142,25 @@ function AppRoutes() {
   );
 }
 
+function resolveRouterBasename(): string {
+  const configuredBase = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  if (!configuredBase || configuredBase === '/') {
+    return '/';
+  }
+  if (typeof window !== 'undefined') {
+    const pathname = window.location.pathname;
+    if (pathname === configuredBase || pathname.startsWith(`${configuredBase}/`)) {
+      return configuredBase;
+    }
+  }
+  return '/';
+}
+
 export default function App() {
   return (
     <ErrorBoundary>
       <AppProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL}>
+        <BrowserRouter basename={resolveRouterBasename()}>
           <ScrollToTop />
           <AppRoutes />
         </BrowserRouter>

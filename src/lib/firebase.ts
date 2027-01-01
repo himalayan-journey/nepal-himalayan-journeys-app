@@ -1,26 +1,78 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
 import firebaseAppletConfig from '../../firebase-applet-config.json';
 
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyCDCWYD7hsYVEgr-TjB9-wG7W6FKzCUfIQ',
+  authDomain: 'nepal-himalayan-journeys.firebaseapp.com',
+  projectId: 'nepal-himalayan-journeys',
+  storageBucket: 'nepal-himalayan-journeys.firebasestorage.app',
+  messagingSenderId: '211233337401',
+  appId: '1:211233337401:web:d69dac37192ea7c601dde8',
+  measurementId: 'G-K45ZGYL788',
+  firestoreDatabaseId: '(default)',
+};
+
 const resolvedFirebaseConfig = {
-  apiKey: import.meta.env.VITE_FIREBASE_API_KEY || firebaseAppletConfig.apiKey,
-  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN || firebaseAppletConfig.authDomain,
-  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID || firebaseAppletConfig.projectId,
-  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || firebaseAppletConfig.storageBucket,
+  apiKey:
+    import.meta.env.VITE_FIREBASE_API_KEY ||
+    firebaseAppletConfig.apiKey ||
+    DEFAULT_FIREBASE_CONFIG.apiKey,
+  authDomain:
+    import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ||
+    firebaseAppletConfig.authDomain ||
+    DEFAULT_FIREBASE_CONFIG.authDomain,
+  projectId:
+    import.meta.env.VITE_FIREBASE_PROJECT_ID ||
+    firebaseAppletConfig.projectId ||
+    DEFAULT_FIREBASE_CONFIG.projectId,
+  storageBucket:
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ||
+    firebaseAppletConfig.storageBucket ||
+    DEFAULT_FIREBASE_CONFIG.storageBucket,
   messagingSenderId:
-    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID || firebaseAppletConfig.messagingSenderId,
-  appId: import.meta.env.VITE_FIREBASE_APP_ID || firebaseAppletConfig.appId,
-  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID || firebaseAppletConfig.measurementId,
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ||
+    firebaseAppletConfig.messagingSenderId ||
+    DEFAULT_FIREBASE_CONFIG.messagingSenderId,
+  appId:
+    import.meta.env.VITE_FIREBASE_APP_ID ||
+    firebaseAppletConfig.appId ||
+    DEFAULT_FIREBASE_CONFIG.appId,
+  measurementId:
+    import.meta.env.VITE_FIREBASE_MEASUREMENT_ID ||
+    firebaseAppletConfig.measurementId ||
+    DEFAULT_FIREBASE_CONFIG.measurementId,
 };
 
 const rawDatabaseId =
-  import.meta.env.VITE_FIREBASE_DATABASE_ID || firebaseAppletConfig.firestoreDatabaseId || '';
+  import.meta.env.VITE_FIREBASE_DATABASE_ID ||
+  firebaseAppletConfig.firestoreDatabaseId ||
+  DEFAULT_FIREBASE_CONFIG.firestoreDatabaseId;
 const customDatabaseId =
   rawDatabaseId.trim() && rawDatabaseId.trim() !== '(default)' ? rawDatabaseId.trim() : undefined;
 
 const app = initializeApp(resolvedFirebaseConfig);
-export const db = customDatabaseId ? getFirestore(app, customDatabaseId) : getFirestore(app);
+
+function createFirestoreClient(): Firestore {
+  try {
+    return initializeFirestore(
+      app,
+      { experimentalAutoDetectLongPolling: true },
+      customDatabaseId,
+    );
+  } catch {
+    return customDatabaseId ? getFirestore(app, customDatabaseId) : getFirestore(app);
+  }
+}
+
+export const db = createFirestoreClient();
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 export const firebaseProjectId = resolvedFirebaseConfig.projectId;
