@@ -10,7 +10,7 @@ import {
 import firebaseAppletConfig from '../../firebase-applet-config.json';
 
 const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: 'AIzaSyCDCWYD7hsYVEgr-TjB9-wG7W6FKzCUfIQ',
+  apiKey: 'AIzaSyC4S4-UEW6-OCnrGlM1Iudp40zh6EujTRg',
   authDomain: 'nepal-himalayan-journeys.firebaseapp.com',
   projectId: 'nepal-himalayan-journeys',
   storageBucket: 'nepal-himalayan-journeys.firebasestorage.app',
