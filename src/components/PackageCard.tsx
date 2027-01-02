@@ -27,7 +27,9 @@ export function PackageCard({ pkg }: { pkg: TravelPackage }) {
 
       <div className="p-6 flex flex-col flex-1">
         <p className="text-xs text-[#5A625D] mb-2 leading-relaxed">
-          <span className="text-[#1E4D6B] font-medium">{pkg.region}</span>
+          <span className="text-[#1E4D6B] font-medium">
+            {pkg.region || pkg.destinationSlug || 'Nepal'}
+          </span>
           {pkg.packageCode && (
             <>
               <span className="mx-1.5" aria-hidden="true">·</span>
@@ -82,16 +84,16 @@ export function PackageCard({ pkg }: { pkg: TravelPackage }) {
             </p>
           )}
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="grid grid-cols-2 gap-2.5">
             <Link
               to={detailPath}
-              className="flex-1 min-w-[7rem] min-h-[40px] flex items-center justify-center text-center whitespace-nowrap py-2.5 px-3 text-xs font-medium border border-[#1A3C2F]/30 text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors"
+              className="min-h-[40px] flex items-center justify-center text-center py-2.5 px-3 text-xs font-medium border border-[#1A3C2F]/30 text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors"
             >
               {t('common.viewDetails')}
             </Link>
             <Link
               to={bookPath}
-              className="flex-1 min-w-[7rem] min-h-[40px] flex items-center justify-center text-center whitespace-nowrap py-2.5 px-3 text-xs font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors"
+              className="min-h-[40px] flex items-center justify-center text-center py-2.5 px-3 text-xs font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors"
             >
               {t('common.bookNow')}
             </Link>

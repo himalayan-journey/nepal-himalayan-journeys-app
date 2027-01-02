@@ -424,14 +424,21 @@ export function getRelatedPackagesForDestination(
     if (pkg.archived) return false;
 
     const isGeneric = isGenericCatchAllPackage(pkg);
+    const isLinkedByDestination =
+      explicitSlugs.has(pkg.slug) || explicitSlugs.has(pkg.id);
+
+    // Generic catch-all custom tours (e.g. tailor-made-nepal-journey) NEVER appear
+    // under regional Related Tour Packages unless explicitly linked by that destination.
+    if (isGeneric) {
+      return isLinkedByDestination;
+    }
+
     const isExplicit =
-      explicitSlugs.has(pkg.slug) ||
-      explicitSlugs.has(pkg.id) ||
+      isLinkedByDestination ||
       pkg.destinationSlug === destSlug ||
       (pkg.relatedDestinationSlugs ?? []).includes(destSlug);
 
     if (isExplicit) return true;
-    if (isGeneric) return false;
 
     // Strict route point match
     if (!isGenericDest && destNameLower.length >= 4) {
