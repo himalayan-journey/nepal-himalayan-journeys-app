@@ -37,13 +37,7 @@ export function PackageCard({ pkg }: { pkg: TravelPackage }) {
 
       <div className="p-6 flex flex-col flex-1">
         <p className="text-xs text-[#5A625D] mb-2 leading-relaxed">
-          {categoryName && (
-            <>
-              <span className="text-[#1E4D6B] font-medium">{categoryName}</span>
-              <span className="mx-1.5" aria-hidden="true">·</span>
-            </>
-          )}
-          <span>{pkg.region}</span>
+          <span className="text-[#1E4D6B] font-medium">{pkg.region}</span>
           {pkg.packageCode && (
             <>
               <span className="mx-1.5" aria-hidden="true">·</span>

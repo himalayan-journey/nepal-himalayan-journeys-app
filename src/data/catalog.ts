@@ -19,6 +19,9 @@ import mustangImg from '../assets/images/dest_upper_mustang_1798806877604.jpg';
 import manasluImg from '../assets/images/dest_manaslu_circuit_1798806876292.jpg';
 import janakpurImg from '../assets/images/dest_janakpur_temple_1798806878890.jpg';
 import mardiImg from '../assets/images/trek_mardi_poonhill_1798806877813.jpg';
+import gokyoImg from '../assets/images/gokyo_lakes_trek_1798870450553.jpg';
+import threePassesImg from '../assets/images/three_passes_trek_1798870462796.jpg';
+import everestViewImg from '../assets/images/everest_view_trek_1798870475939.jpg';
 
 export const IMAGES = {
   everest: everestImg,
@@ -32,6 +35,9 @@ export const IMAGES = {
   manaslu: manasluImg,
   janakpur: janakpurImg,
   mardi: mardiImg,
+  gokyo: gokyoImg,
+  threePasses: threePassesImg,
+  everestView: everestViewImg,
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
@@ -299,7 +305,7 @@ export const DEFAULT_PACKAGES: TravelPackage[] = [
     title: 'Everest Base Camp Classic Trek',
     category: 'trekking',
     destinationSlug: 'everest-khumbu',
-    region: 'Khumbu · Solukhumbu',
+    region: 'Khumbu · Everest Base Camp',
     durationDays: 14,
     difficulty: 'Challenging',
     maxAltitudeM: 5545,

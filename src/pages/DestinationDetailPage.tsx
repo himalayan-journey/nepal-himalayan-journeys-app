@@ -56,18 +56,36 @@ export function DestinationDetailPage() {
         return p.destinationSlug === dest.slug || (dest.relatedPackageSlugs ?? []).includes(p.slug);
       }
 
-      const slugMatch = p.destinationSlug === dest.slug || (dest.relatedPackageSlugs ?? []).includes(p.slug);
-      const regionMatch =
-        p.region.toLowerCase() === dest.region.toLowerCase() ||
-        (Boolean(p.trekkingRegionGroup) &&
-          Boolean(dest.regionGroup) &&
-          p.trekkingRegionGroup!.toLowerCase() === dest.regionGroup!.toLowerCase());
+      // 1. Strict explicit mapping via relatedPackageSlugs, relatedDestinationSlugs, or destinationSlug
+      const isExplicitlyLinked =
+        (dest.relatedPackageSlugs ?? []).includes(p.slug) ||
+        (p.relatedDestinationSlugs ?? []).includes(dest.slug) ||
+        p.destinationSlug === dest.slug;
 
+      if (isExplicitlyLinked) return true;
+
+      // 2. Strict route point matching (e.g. package routePoints include this destination)
       const destName = dest.name.toLowerCase();
       const isGenericDest = destName === 'nepal' || destName === 'all nepal';
-      const titleMatch = !isGenericDest && titleLower.includes(destName);
+      if (!isGenericDest) {
+        const routeMatch = (p.routePoints ?? []).some((rp) => {
+          const rpName = rp.name.toLowerCase();
+          return rpName === destName || (rpName.length >= 5 && (rpName.includes(destName) || destName.includes(rpName)));
+        });
+        if (routeMatch) return true;
+      }
 
-      return slugMatch || regionMatch || titleMatch;
+      // 3. Fallback for broader region destinations (only if destination does NOT have any explicit relatedPackageSlugs specified)
+      if (!dest.relatedPackageSlugs || dest.relatedPackageSlugs.length === 0) {
+        const regionMatch =
+          p.region.toLowerCase() === dest.region.toLowerCase() ||
+          (Boolean(p.trekkingRegionGroup) &&
+            Boolean(dest.regionGroup) &&
+            p.trekkingRegionGroup!.toLowerCase() === dest.regionGroup!.toLowerCase());
+        if (regionMatch) return true;
+      }
+
+      return false;
     });
   }, [packages, dest]);
 
@@ -79,6 +97,13 @@ export function DestinationDetailPage() {
     () => matchedPackages.filter((p) => p.category === 'trekking'),
     [matchedPackages],
   );
+
+  const getGridClass = (count: number) => {
+    if (count === 2) return 'grid grid-cols-1 md:grid-cols-2 gap-7';
+    if (count === 4) return 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-7';
+    if (count === 1) return 'grid grid-cols-1 gap-7 max-w-md';
+    return 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7';
+  };
 
   const attractions = dest.attractions?.length ? dest.attractions : dest.highlights ?? [];
   const gallery = dest.galleryImages?.length
@@ -385,7 +410,7 @@ export function DestinationDetailPage() {
             <h2 className="font-display text-3xl text-[#1A3C2F] mb-8">
               {t('destinations.detail.relatedTours')}
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div className={getGridClass(relatedTourPackages.length)}>
               {relatedTourPackages.map((pkg) => (
                 <PackageCard key={pkg.id} pkg={pkg} />
               ))}
@@ -401,7 +426,7 @@ export function DestinationDetailPage() {
             <h2 className="font-display text-3xl text-[#1A3C2F] mb-8">
               {t('destinations.detail.relatedTreks')}
             </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div className={getGridClass(relatedTrekkingPackages.length)}>
               {relatedTrekkingPackages.map((pkg) => (
                 <PackageCard key={pkg.id} pkg={pkg} />
               ))}
