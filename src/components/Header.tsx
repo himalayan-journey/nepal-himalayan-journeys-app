@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
@@ -6,11 +6,25 @@ import { CURRENCY_OPTIONS } from '../lib/currency';
 import { isSafeHttpOrRelativeUrl, resolveAssetUrl } from '../lib/firestoreValidation';
 import { CurrencyCode, LanguageCode } from '../types';
 
+interface DropdownItem {
+  key: string;
+  to: string;
+  label?: string;
+  desc?: string;
+}
+
 interface DropdownGroup {
   labelKey: string;
   defaultPath: string;
-  items: { key: string; to: string }[];
+  items: DropdownItem[];
 }
+
+const FEATURED_ADVENTURE_SLUGS = [
+  'paragliding',
+  'white-water-rafting',
+  'bungee-jumping',
+  'mountain-biking',
+];
 
 const NAV_GROUPS: DropdownGroup[] = [
   {
@@ -69,6 +83,7 @@ const NAV_GROUPS: DropdownGroup[] = [
 export function Header() {
   const {
     settings,
+    adventureActivities,
     language,
     setLanguage,
     availableLocales,
@@ -84,8 +99,42 @@ export function Header() {
   const headerRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const isHomeActive = location.pathname === '/' || location.pathname === '';
-  const isAdventureActive =
-    location.pathname === '/adventure' || location.pathname.startsWith('/adventure/');
+
+  const navGroups = useMemo<DropdownGroup[]>(() => {
+    const activeActivities = adventureActivities.filter(
+      (a) => !a.archived && a.published !== false && a.slug,
+    );
+    const bySlug = new Map(activeActivities.map((a) => [a.slug.toLowerCase(), a]));
+    const picked = FEATURED_ADVENTURE_SLUGS.map((slug) => bySlug.get(slug)).filter(
+      (a): a is (typeof activeActivities)[number] => Boolean(a),
+    );
+    for (const act of activeActivities) {
+      if (picked.length >= 4) break;
+      if (!picked.some((p) => p.slug === act.slug)) picked.push(act);
+    }
+
+    const adventureGroup: DropdownGroup = {
+      labelKey: 'nav.groups.adventure',
+      defaultPath: '/adventure',
+      items: [
+        { key: 'adventureActivities', to: '/adventure' },
+        ...picked.map((act) => ({
+          key: `adv-${act.slug}`,
+          to: `/adventure/${act.slug}`,
+          label: act.name,
+          desc: act.location,
+        })),
+      ],
+    };
+
+    const toursIndex = NAV_GROUPS.findIndex((g) => g.labelKey === 'nav.groups.tours');
+    if (toursIndex === -1) return [...NAV_GROUPS, adventureGroup];
+    return [
+      ...NAV_GROUPS.slice(0, toursIndex + 1),
+      adventureGroup,
+      ...NAV_GROUPS.slice(toursIndex + 1),
+    ];
+  }, [adventureActivities]);
 
   const handleHomeClick = () => {
     setOpenMenu(null);
@@ -169,7 +218,7 @@ export function Header() {
             {t('common.home')}
           </Link>
 
-          {NAV_GROUPS.map((group) => {
+          {navGroups.map((group) => {
             const isOpen = openMenu === group.labelKey;
             const isGroupActive = group.items.some((item) => {
               const basePath = item.to.split('?')[0];
@@ -177,73 +226,53 @@ export function Header() {
               return location.pathname === basePath || location.pathname.startsWith(`${basePath}/`);
             });
             return (
-              <React.Fragment key={group.labelKey}>
-                <div
-                  className="relative"
-                  onMouseEnter={() => setOpenMenu(group.labelKey)}
-                  onMouseLeave={() => setOpenMenu(null)}
+              <div
+                key={group.labelKey}
+                className="relative"
+                onMouseEnter={() => setOpenMenu(group.labelKey)}
+                onMouseLeave={() => setOpenMenu(null)}
+              >
+                <button
+                  type="button"
+                  onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
+                  aria-expanded={isOpen}
+                  aria-haspopup="true"
+                  className={`flex items-center gap-1 py-2 whitespace-nowrap transition-colors cursor-pointer ${
+                    isGroupActive
+                      ? 'text-[#1A3C2F]'
+                      : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
-                    aria-expanded={isOpen}
-                    aria-haspopup="true"
-                    className={`flex items-center gap-1 py-2 whitespace-nowrap transition-colors cursor-pointer ${
-                      isGroupActive
-                        ? 'text-[#1A3C2F]'
-                        : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                  <span>{t(group.labelKey)}</span>
+                  <ChevronDown
+                    className={`w-3.5 h-3.5 shrink-0 opacity-60 transition-transform duration-150 ${
+                      isOpen ? 'rotate-180' : ''
                     }`}
-                  >
-                    <span>{t(group.labelKey)}</span>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 shrink-0 opacity-60 transition-transform duration-150 ${
-                        isOpen ? 'rotate-180' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
+                    aria-hidden="true"
+                  />
+                </button>
 
-                  {isOpen && (
-                    <div className="absolute left-0 top-full pt-1 min-w-[16rem] max-w-[22rem] w-max">
-                      <div className="bg-white border border-[#1C201E]/10 shadow-xl shadow-[#1A3C2F]/8 py-2">
-                        {group.items.map((item) => (
-                          <Link
-                            key={item.to + item.key}
-                            to={item.to}
-                            className="block px-4 py-2.5 hover:bg-[#F5F2EC] transition-colors"
-                          >
-                            <div className="text-sm font-medium text-[#1C201E]">
-                              {t(`nav.items.${item.key}.label`)}
-                            </div>
-                            <div className="text-xs text-[#5A625D] mt-0.5 leading-snug">
-                              {t(`nav.items.${item.key}.desc`)}
-                            </div>
-                          </Link>
-                        ))}
-                      </div>
+                {isOpen && (
+                  <div className="absolute left-0 top-full pt-1 min-w-[16rem] max-w-[22rem] w-max">
+                    <div className="bg-white border border-[#1C201E]/10 shadow-xl shadow-[#1A3C2F]/8 py-2">
+                      {group.items.map((item) => (
+                        <Link
+                          key={item.to + item.key}
+                          to={item.to}
+                          className="block px-4 py-2.5 hover:bg-[#F5F2EC] transition-colors"
+                        >
+                          <div className="text-sm font-medium text-[#1C201E]">
+                            {item.label ?? t(`nav.items.${item.key}.label`)}
+                          </div>
+                          <div className="text-xs text-[#5A625D] mt-0.5 leading-snug">
+                            {item.desc ?? t(`nav.items.${item.key}.desc`)}
+                          </div>
+                        </Link>
+                      ))}
                     </div>
-                  )}
-                </div>
-
-                {group.labelKey === 'nav.groups.tours' && (
-                  <Link
-                    to="/adventure"
-                    onMouseEnter={() => setOpenMenu(null)}
-                    onClick={() => {
-                      setOpenMenu(null);
-                      setMobileOpen(false);
-                    }}
-                    aria-current={isAdventureActive ? 'page' : undefined}
-                    className={`py-2 whitespace-nowrap transition-colors ${
-                      isAdventureActive
-                        ? 'text-[#1A3C2F]'
-                        : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
-                    }`}
-                  >
-                    {t('nav.groups.adventure')}
-                  </Link>
+                  </div>
                 )}
-              </React.Fragment>
+              </div>
             );
           })}
         </nav>
@@ -306,42 +335,23 @@ export function Header() {
               </Link>
             </div>
 
-            {NAV_GROUPS.map((group) => (
-              <React.Fragment key={group.labelKey}>
-                <div className="pb-4 border-b border-[#1C201E]/8">
-                  <p className="font-display text-sm font-semibold text-[#1A3C2F] mb-2">
-                    {t(group.labelKey)}
-                  </p>
-                  <div className="grid grid-cols-1 gap-0.5">
-                    {group.items.map((item) => (
-                      <Link
-                        key={item.to + item.key}
-                        to={item.to}
-                        className="flex items-center min-h-[44px] text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
-                      >
-                        {t(`nav.items.${item.key}.label`)}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-
-                {group.labelKey === 'nav.groups.tours' && (
-                  <div className="pb-4 border-b border-[#1C201E]/8">
+            {navGroups.map((group) => (
+              <div key={group.labelKey} className="pb-4 border-b border-[#1C201E]/8">
+                <p className="font-display text-sm font-semibold text-[#1A3C2F] mb-2">
+                  {t(group.labelKey)}
+                </p>
+                <div className="grid grid-cols-1 gap-0.5">
+                  {group.items.map((item) => (
                     <Link
-                      to="/adventure"
-                      onClick={() => setMobileOpen(false)}
-                      aria-current={isAdventureActive ? 'page' : undefined}
-                      className={`flex items-center min-h-[44px] font-display text-sm font-semibold transition-colors ${
-                        isAdventureActive
-                          ? 'text-[#1A3C2F]'
-                          : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
-                      }`}
+                      key={item.to + item.key}
+                      to={item.to}
+                      className="flex items-center min-h-[44px] text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
                     >
-                      {t('nav.groups.adventure')}
+                      {item.label ?? t(`nav.items.${item.key}.label`)}
                     </Link>
-                  </div>
-                )}
-              </React.Fragment>
+                  ))}
+                </div>
+              </div>
             ))}
 
             <div
