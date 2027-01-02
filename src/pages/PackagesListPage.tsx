@@ -112,9 +112,30 @@ export function PackagesListPage({
     setDepartureDate('');
   };
 
+  const basePackages = useMemo(() => {
+    const tourOnly = packages.filter((p) => p.category !== 'trekking');
+    if (categoryFilter === 'all') return tourOnly;
+    return tourOnly.filter((p) => {
+      if (p.category === categoryFilter) return true;
+      const catRec = packageCategories.find((c) => c.slug === p.tourCategory);
+      return catRec?.parentCategory === categoryFilter;
+    });
+  }, [packages, packageCategories, categoryFilter]);
+
+  const visibleCategories = useMemo(
+    () =>
+      packageCategories.filter(
+        (cat) =>
+          cat.parentCategory !== 'trekking' &&
+          cat.slug.toLowerCase() !== 'trekking' &&
+          basePackages.some((p) => p.tourCategory === cat.slug),
+      ),
+    [packageCategories, basePackages],
+  );
+
   const destinationOptions = useMemo(() => {
     const slugs = new Set<string>();
-    for (const p of packages) {
+    for (const p of basePackages) {
       if (p.destinationSlug) slugs.add(p.destinationSlug);
       for (const rs of p.relatedDestinationSlugs ?? []) slugs.add(rs);
     }
@@ -127,17 +148,10 @@ export function PackagesListPage({
         };
       })
       .sort((a, b) => a.label.localeCompare(b.label));
-  }, [packages, destinations]);
+  }, [basePackages, destinations]);
 
   const list = useMemo(() => {
-    let result =
-      categoryFilter === 'all'
-        ? packages
-        : packages.filter((p) => {
-            if (p.category === categoryFilter) return true;
-            const catRec = packageCategories.find((c) => c.slug === p.tourCategory);
-            return catRec?.parentCategory === categoryFilter;
-          });
+    let result = basePackages;
 
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -216,9 +230,7 @@ export function PackagesListPage({
 
     return result;
   }, [
-    packages,
-    packageCategories,
-    categoryFilter,
+    basePackages,
     search,
     destinationFilter,
     tourCategoryFilter,
@@ -254,7 +266,7 @@ export function PackagesListPage({
         >
           {t('packages.allCategories')}
         </button>
-        {packageCategories.map((cat) => (
+        {visibleCategories.map((cat) => (
           <button
             key={cat.id}
             type="button"
@@ -335,7 +347,7 @@ export function PackagesListPage({
             className="border border-[#1C201E]/20 bg-white px-3 py-2 text-sm focus:border-[#1A3C2F] focus:outline-none"
           >
             <option value="all">{t('packages.allCategories')}</option>
-            {packageCategories.map((c) => (
+            {visibleCategories.map((c) => (
               <option key={c.id} value={c.slug}>
                 {c.name}
               </option>
