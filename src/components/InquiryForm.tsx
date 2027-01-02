@@ -51,6 +51,27 @@ function generateChallenge(): { a: number; b: number } {
   };
 }
 
+const COMMON_COUNTRIES = [
+  'Nepal',
+  'India',
+  'United States',
+  'United Kingdom',
+  'Australia',
+  'Canada',
+  'Germany',
+  'France',
+  'Netherlands',
+  'Switzerland',
+  'Italy',
+  'Spain',
+  'Japan',
+  'China',
+  'South Korea',
+  'Singapore',
+  'Thailand',
+  'UAE',
+] as const;
+
 export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps) {
   const { settings, packages, masterRepo, t } = useApp();
 
@@ -59,7 +80,8 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [whatsapp, setWhatsapp] = useState('');
-  const [country, setCountry] = useState('');
+  const [countrySelect, setCountrySelect] = useState('Nepal');
+  const [customCountry, setCustomCountry] = useState('');
 
   // Booking fields
   const [packageTitle, setPackageTitle] = useState(defaultPackageTitle);
@@ -122,7 +144,8 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
     setEmail('');
     setPhone('');
     setWhatsapp('');
-    setCountry('');
+    setCountrySelect('Nepal');
+    setCustomCountry('');
     setTravelDate('');
     setAltTravelDate('');
     setTravelEndDate('');
@@ -189,10 +212,6 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
       setErrorMsg(t('forms.validation.adults'));
       return;
     }
-    if (message.trim().length < 5) {
-      setErrorMsg(t('forms.validation.message'));
-      return;
-    }
     if (Number(challengeInput.trim()) !== challenge.a + challenge.b) {
       setErrorMsg(t('forms.validation.humanCheck'));
       return;
@@ -225,13 +244,15 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
     );
     const docId = `inq-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
+    const effectiveCountry = countrySelect === 'Other' ? customCountry : countrySelect;
+
     const payload: Record<string, unknown> = {
       inquiryType: mode,
       fullName: sanitizeString(fullName, 120),
       email: sanitizeString(email, 160),
       phone: sanitizeString(phone, 60),
       whatsapp: sanitizeString(whatsapp, 60),
-      country: sanitizeString(country, 80),
+      country: sanitizeString(effectiveCountry, 80),
       message: sanitizeString(message, 3000),
       status: 'new_inquiry',
       referenceCode,
@@ -554,14 +575,28 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
         </label>
         <label className="block">
           <span className="text-sm font-medium text-[#1C201E] block mb-1.5">{t('forms.labels.country')}</span>
-          <input
-            type="text"
-            maxLength={80}
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            placeholder={t('forms.placeholders.country')}
-            className="w-full border border-[#1C201E]/20 bg-white px-4 py-2.5 text-sm focus:border-[#1A3C2F] focus:outline-none"
-          />
+          <div className="space-y-2">
+            <select
+              value={countrySelect}
+              onChange={(e) => setCountrySelect(e.target.value)}
+              className="w-full border border-[#1C201E]/20 bg-white px-3 py-2.5 text-sm focus:border-[#1A3C2F] focus:outline-none"
+            >
+              {COMMON_COUNTRIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+              <option value="Other">Other</option>
+            </select>
+            {countrySelect === 'Other' && (
+              <input
+                type="text"
+                maxLength={80}
+                value={customCountry}
+                onChange={(e) => setCustomCountry(e.target.value)}
+                placeholder="Enter your country / nationality"
+                className="w-full border border-[#1C201E]/20 bg-white px-4 py-2.5 text-sm focus:border-[#1A3C2F] focus:outline-none"
+              />
+            )}
+          </div>
         </label>
       </div>
 
@@ -914,7 +949,6 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
           {mode === 'custom_trip' ? t('forms.labels.customMessage') : t('forms.labels.message')}
         </span>
         <textarea
-          required
           rows={4}
           maxLength={3000}
           value={message}

@@ -841,8 +841,8 @@
       "interests": "Preferred Activities",
       "budgetTier": "Estimated Budget / Comfort Tier",
       "subject": "Subject",
-      "customMessage": "Additional Trip Details *",
-      "message": "Additional Message *",
+      "customMessage": "Additional Trip Details",
+      "message": "Additional Message",
       "humanCheck": "Verification: What is {{a}} + {{b}}? *"
     },
     "placeholders": {

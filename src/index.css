@@ -37,6 +37,7 @@
 
 @layer base {
   html {
+    font-size: 106.25%;
     font-family: var(--font-sans);
     scroll-behavior: smooth;
     color: var(--nhj-ink);
