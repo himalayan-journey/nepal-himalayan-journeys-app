@@ -45,7 +45,7 @@ const ENRICHMENTS: Record<string, PackageEnrichment> = {
     meals: 'Breakfast in Kathmandu; three daily meals (breakfast, lunch, dinner) on trek days',
     activities: ['Trekking', 'High-Altitude Hiking', 'Monastery Visits', 'Photography'],
     galleryImages: [IMAGES.everest, IMAGES.annapurna, IMAGES.manaslu],
-    relatedDestinationSlugs: ['everest-khumbu', 'kala-patthar', 'namche-bazaar', 'tengboche'],
+    relatedDestinationSlugs: ['everest-khumbu', 'everest-base-camp', 'kala-patthar', 'namche-bazaar', 'tengboche'],
     faqs: [
       {
         question: 'Is prior high-altitude trekking experience required?',
