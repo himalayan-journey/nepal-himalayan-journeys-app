@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ALL_DESTINATION_ACTIVITIES, REGION_GROUPS } from '../data/destinationsDirectory';
@@ -19,11 +19,19 @@ const TYPE_KEYS: ('all' | DestinationCategory)[] = [
 
 export function DestinationsPage() {
   const { destinations, settings, t } = useApp();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [regionFilter, setRegionFilter] = useState<string>('all');
+  const [regionFilter, setRegionFilter] = useState<string>(searchParams.get('region') || 'all');
   const [typeFilter, setTypeFilter] = useState<'all' | DestinationCategory>('all');
   const [activityFilter, setActivityFilter] = useState<string>('all');
   const [durationFilter, setDurationFilter] = useState<string>('all');
+
+  useEffect(() => {
+    const r = searchParams.get('region');
+    if (r) {
+      setRegionFilter(r);
+    }
+  }, [searchParams]);
 
   usePageSeo({
     title: t('meta.destinations.title'),

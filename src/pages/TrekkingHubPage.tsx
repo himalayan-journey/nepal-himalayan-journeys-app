@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search, ShieldAlert, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TREKKING_REGION_GROUPS } from '../data/trekkingCatalog';
@@ -10,9 +10,16 @@ import { DifficultyLevel } from '../types';
 
 export function TrekkingHubPage() {
   const { packages, settings, t } = useApp();
+  const [searchParams] = useSearchParams();
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [difficulty, setDifficulty] = useState<'all' | DifficultyLevel>('all');
+
+  useEffect(() => {
+    if (searchParams.get('subcategory') === 'short') {
+      setSearch('short');
+    }
+  }, [searchParams]);
 
   const origin = (settings.siteCanonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
   const crumbs = useMemo(
@@ -43,13 +50,23 @@ export function TrekkingHubPage() {
       if (difficulty !== 'all' && p.difficulty !== difficulty) return false;
       if (search.trim()) {
         const q = search.toLowerCase();
-        if (
-          !p.title.toLowerCase().includes(q) &&
-          !p.region.toLowerCase().includes(q) &&
-          !(p.trekkingRegionGroup ?? '').toLowerCase().includes(q) &&
-          !(p.shortDescription ?? '').toLowerCase().includes(q)
-        ) {
-          return false;
+        if (q === 'short') {
+          const isShort =
+            (p.durationDays ?? 0) <= 7 ||
+            (p.subcategory ?? '').toLowerCase().includes('short') ||
+            p.title.toLowerCase().includes('poon') ||
+            p.title.toLowerCase().includes('mardi') ||
+            p.title.toLowerCase().includes('langtang');
+          if (!isShort) return false;
+        } else {
+          if (
+            !p.title.toLowerCase().includes(q) &&
+            !p.region.toLowerCase().includes(q) &&
+            !(p.trekkingRegionGroup ?? '').toLowerCase().includes(q) &&
+            !(p.shortDescription ?? '').toLowerCase().includes(q)
+          ) {
+            return false;
+          }
         }
       }
       return true;

@@ -67,14 +67,29 @@ export function PackageDetailPage() {
     if (!pkg) return [];
     const slugs = new Set<string>(pkg.relatedDestinationSlugs ?? []);
     if (pkg.destinationSlug) slugs.add(pkg.destinationSlug);
-    return destinations.filter((d) => slugs.has(d.slug)).slice(0, 6);
+    return destinations.filter(
+      (d) =>
+        slugs.has(d.slug) ||
+        d.region.toLowerCase() === pkg.region.toLowerCase() ||
+        (d.regionGroup ?? '').toLowerCase() === (pkg.trekkingRegionGroup ?? '').toLowerCase() ||
+        pkg.title.toLowerCase().includes(d.name.toLowerCase()) ||
+        d.name.toLowerCase().includes(pkg.region.toLowerCase()),
+    );
   }, [pkg, destinations]);
 
   const relatedPackages = useMemo(() => {
     if (!pkg) return [];
-    return packages
-      .filter((p) => p.id !== pkg.id && (p.tourCategory === pkg.tourCategory || p.category === pkg.category))
-      .slice(0, 3);
+    return packages.filter((p) => {
+      if (p.id === pkg.id) return false;
+      return (
+        p.category === pkg.category ||
+        p.tourCategory === pkg.tourCategory ||
+        p.region.toLowerCase() === pkg.region.toLowerCase() ||
+        p.trekkingRegionGroup === pkg.trekkingRegionGroup ||
+        (pkg.relatedDestinationSlugs ?? []).includes(p.destinationSlug ?? '') ||
+        (p.destinationSlug ?? '') === (pkg.destinationSlug ?? '')
+      );
+    });
   }, [pkg, packages]);
 
   const matchingReviews = useMemo(() => {

@@ -9,6 +9,7 @@ import {
   usePageSeo,
 } from '../lib/seo';
 import { Breadcrumbs } from '../components/Breadcrumbs';
+import { PackageCard } from '../components/PackageCard';
 import { SafeImage } from '../components/SafeImage';
 import { SocialShareBar } from '../components/SocialShareBar';
 
@@ -244,15 +245,32 @@ export function BlogDetailPage() {
   });
 
   const relatedPackages = useMemo(() => {
-    if (!post?.relatedPackageSlugs?.length) return [];
-    const set = new Set(post.relatedPackageSlugs);
-    return packages.filter((p) => set.has(p.slug));
+    const slugs = new Set(post?.relatedPackageSlugs ?? []);
+    return packages.filter((p) => {
+      const slugMatch = slugs.has(p.slug);
+      const tagMatch = (post?.tags ?? []).some(
+        (tag) =>
+          p.title.toLowerCase().includes(tag.toLowerCase()) ||
+          p.region.toLowerCase().includes(tag.toLowerCase()) ||
+          (p.category ?? '').toLowerCase().includes(tag.toLowerCase()),
+      );
+      const catMatch = (p.category ?? '').toLowerCase() === (post?.category ?? '').toLowerCase();
+      return slugMatch || tagMatch || catMatch;
+    });
   }, [post, packages]);
 
   const relatedDestinations = useMemo(() => {
-    if (!post?.relatedDestinationSlugs?.length) return [];
-    const set = new Set(post.relatedDestinationSlugs);
-    return destinations.filter((d) => set.has(d.slug));
+    const slugs = new Set(post?.relatedDestinationSlugs ?? []);
+    return destinations.filter((d) => {
+      const slugMatch = slugs.has(d.slug);
+      const tagMatch = (post?.tags ?? []).some(
+        (tag) =>
+          d.name.toLowerCase().includes(tag.toLowerCase()) ||
+          d.region.toLowerCase().includes(tag.toLowerCase()) ||
+          (d.category ?? '').toLowerCase().includes(tag.toLowerCase()),
+      );
+      return slugMatch || tagMatch;
+    });
   }, [post, destinations]);
 
   if (!post) {
@@ -328,26 +346,10 @@ export function BlogDetailPage() {
           <h2 className="font-display text-2xl sm:text-3xl text-[#1A3C2F]">
             {t('blog.relatedPackages')}
           </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {relatedPackages.map((pkg) => {
-              const href = pkg.category === 'trekking' ? `/trekking/${pkg.slug}` : `/tour-packages/${pkg.slug}`;
-              return (
-                <Link
-                  key={pkg.id}
-                  to={href}
-                  className="bg-[#F5F2EC] border border-[#1C201E]/10 p-5 flex flex-col justify-between gap-3 hover:border-[#1A3C2F] transition-colors"
-                >
-                  <div>
-                    <p className="text-xs text-[#1E4D6B] tabular-nums mb-1">{pkg.durationDays} days · {pkg.region}</p>
-                    <h3 className="font-display text-lg text-[#1C201E] leading-snug">{pkg.title}</h3>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-[#1A3C2F]">
-                    {t('common.viewDetails')}
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </span>
-                </Link>
-              );
-            })}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
+            {relatedPackages.map((pkg) => (
+              <PackageCard key={pkg.id} pkg={pkg} />
+            ))}
           </div>
         </section>
       )}

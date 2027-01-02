@@ -45,13 +45,40 @@ export function DestinationDetailPage() {
     );
   }
 
-  const matchedPackages = packages.filter(
-    (p) =>
-      p.destinationSlug === dest.slug ||
-      (dest.relatedPackageSlugs ?? []).includes(p.slug),
+  const matchedPackages = useMemo(() => {
+    return packages.filter((p) => {
+      const titleLower = p.title.toLowerCase();
+      const isGeneric =
+        titleLower.includes('tailor-made') ||
+        titleLower.includes('custom') ||
+        titleLower.includes('private nepal journey');
+      if (isGeneric) {
+        return p.destinationSlug === dest.slug || (dest.relatedPackageSlugs ?? []).includes(p.slug);
+      }
+
+      const slugMatch = p.destinationSlug === dest.slug || (dest.relatedPackageSlugs ?? []).includes(p.slug);
+      const regionMatch =
+        p.region.toLowerCase() === dest.region.toLowerCase() ||
+        (Boolean(p.trekkingRegionGroup) &&
+          Boolean(dest.regionGroup) &&
+          p.trekkingRegionGroup!.toLowerCase() === dest.regionGroup!.toLowerCase());
+
+      const destName = dest.name.toLowerCase();
+      const isGenericDest = destName === 'nepal' || destName === 'all nepal';
+      const titleMatch = !isGenericDest && titleLower.includes(destName);
+
+      return slugMatch || regionMatch || titleMatch;
+    });
+  }, [packages, dest]);
+
+  const relatedTourPackages = useMemo(
+    () => matchedPackages.filter((p) => p.category !== 'trekking'),
+    [matchedPackages],
   );
-  const relatedTourPackages = matchedPackages.filter((p) => p.category !== 'trekking');
-  const relatedTrekkingPackages = matchedPackages.filter((p) => p.category === 'trekking');
+  const relatedTrekkingPackages = useMemo(
+    () => matchedPackages.filter((p) => p.category === 'trekking'),
+    [matchedPackages],
+  );
 
   const attractions = dest.attractions?.length ? dest.attractions : dest.highlights ?? [];
   const gallery = dest.galleryImages?.length

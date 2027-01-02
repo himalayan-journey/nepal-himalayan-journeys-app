@@ -18,8 +18,10 @@ const NAV_GROUPS: DropdownGroup[] = [
     defaultPath: '/destinations',
     items: [
       { key: 'allDestinations', to: '/destinations' },
-      { key: 'wildlifeSafari', to: '/wildlife-safari' },
-      { key: 'pilgrimageTours', to: '/pilgrimage-tours' },
+      { key: 'everestRegion', to: '/destinations?region=Everest Region' },
+      { key: 'annapurnaRegion', to: '/destinations?region=Annapurna Region' },
+      { key: 'kathmanduValley', to: '/destinations?region=Kathmandu Valley' },
+      { key: 'chitwanTerai', to: '/destinations?region=Wildlife Destinations' },
     ],
   },
   {
@@ -27,8 +29,8 @@ const NAV_GROUPS: DropdownGroup[] = [
     defaultPath: '/trekking',
     items: [
       { key: 'trekkingPackages', to: '/trekking' },
+      { key: 'shortScenicTreks', to: '/trekking?subcategory=short' },
       { key: 'adventureActivities', to: '/adventure' },
-      { key: 'customTripPlanner', to: '/custom-trip' },
     ],
   },
   {

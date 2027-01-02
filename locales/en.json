@@ -230,28 +230,36 @@
         "label": "All Destinations",
         "desc": "Explore valleys, peaks & plains"
       },
-      "wildlifeSafari": {
-        "label": "Wildlife & Safari",
-        "desc": "Chitwan & Terai conservation"
+      "everestRegion": {
+        "label": "Everest Region",
+        "desc": "Khumbu, Lukla & Namche"
       },
-      "pilgrimageTours": {
-        "label": "Pilgrimage Tours",
-        "desc": "Lumbini, Boudhanath & sacred sites"
+      "annapurnaRegion": {
+        "label": "Annapurna Region",
+        "desc": "Pokhara, Mustang & Manang"
+      },
+      "kathmanduValley": {
+        "label": "Kathmandu Valley",
+        "desc": "Heritage, temples & culture"
+      },
+      "chitwanTerai": {
+        "label": "Wildlife Destinations",
+        "desc": "Chitwan, Bardia & Terai plains"
       },
       "trekkingPackages": {
-        "label": "Trekking Packages",
+        "label": "All Trekking Packages",
         "desc": "Everest, Annapurna & high passes"
+      },
+      "shortScenicTreks": {
+        "label": "Short & Scenic Treks",
+        "desc": "Poon Hill, Mardi Himal & Langtang"
       },
       "adventureActivities": {
         "label": "Adventure Activities",
         "desc": "Rafting, paragliding & cycling"
       },
-      "customTripPlanner": {
-        "label": "Custom Trip Planner",
-        "desc": "Design your own itinerary pace"
-      },
       "tourPackages": {
-        "label": "Tour Packages",
+        "label": "All Tour Packages",
         "desc": "Cultural & classic Nepal routes"
       },
       "wildlifeRetreats": {
