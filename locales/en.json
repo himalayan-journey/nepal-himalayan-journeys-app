@@ -793,27 +793,24 @@
     "bookingSummary": {
       "daysOnly": "{{days}} Days",
       "daysNights": "{{days}} Days / {{nights}} Nights",
-      "rateLabel": "Rate (Per Person)",
-      "toBeConfirmed": "To be confirmed",
-      "qtyLabel": "Qty (Travelers)",
-      "qtyTravelers": "{{count}} Travelers",
-      "qtyTravelerSingular": "{{count}} Traveler",
-      "totalLabel": "Estimated Total Amount",
-      "quotedOnInquiry": "Quoted on inquiry",
-      "estPerPerson": "Est. {{price}} / person",
-      "estTotal": "Estimated total ({{count}} pax): {{price}} — final quote confirmed in writing",
-      "priceOnRequest": "Price on Request — custom quote after review"
+      "priceOnRequest": "Price on Request — custom quote sent upon inquiry"
     },
     "receipt": {
       "title": "Inquiry Received — Not Yet Confirmed",
       "refLabel": "Reference Code:",
       "statusLabel": "Current Status:",
       "statusValue": "New Inquiry",
+      "statusCostRequested": "Cost Details Requested",
       "bodyLead": "Thank you for contacting {{companyName}}.",
       "bodyStrong": "This is an inquiry acknowledgment only — it is not a confirmed booking or binding quotation.",
       "bodyTail": "Our coordinators will review availability, logistics, and pricing, then contact you directly with a verified quotation.",
       "workflowTitle": "What Happens Next",
       "workflowSteps": "1. New Inquiry → 2. Under Review → 3. Quotation Sent → 4. Awaiting Confirmation → 5. Confirmed only after authorized written confirmation.",
+      "costRequestButton": "Request Cost Details",
+      "costRequestSending": "Sending Request...",
+      "costRequestConfirmedTitle": "Cost Details Request Confirmed",
+      "costRequestConfirmedBody": "Your request for an itemized cost breakdown has been flagged for reference {{ref}}. Our coordinators will send your custom quotation by email shortly.",
+      "costRequestFailed": "We could not update your inquiry record automatically. Please message us on WhatsApp or reply by email with your reference code {{ref}} for cost details.",
       "whatsappCta": "Continue on WhatsApp",
       "downloadSummary": "Download Inquiry Summary (PDF)",
       "another": "Submit Another Inquiry"
@@ -1245,6 +1242,7 @@
       "travelersLabel": "Travelers: {{value}}",
       "statuses": {
         "new_inquiry": "New Inquiry",
+        "cost_requested": "Cost Details Requested",
         "under_review": "Under Review",
         "quotation_sent": "Quotation Sent",
         "awaiting_confirmation": "Awaiting Confirmation",

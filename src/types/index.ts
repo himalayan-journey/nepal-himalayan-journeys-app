@@ -395,6 +395,7 @@ export type InquiryType = 'booking' | 'custom_trip' | 'contact';
 
 export type InquiryStatus =
   | 'new_inquiry'
+  | 'cost_requested'
   | 'under_review'
   | 'quotation_sent'
   | 'awaiting_confirmation'
@@ -483,6 +484,7 @@ export interface InquiryRecord {
   subject?: string;
   message: string;
   status: InquiryStatus;
+  costDetailRequested?: boolean;
   referenceCode: string;
   assignedAdminUid?: string;
   assignedAdminEmail?: string;

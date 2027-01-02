@@ -3,6 +3,7 @@ import { InquiryRecord, InquiryStatus, NotificationEventType, SiteSettings } fro
 
 export const BOOKING_STATUS_ORDER: InquiryStatus[] = [
   'new_inquiry',
+  'cost_requested',
   'under_review',
   'quotation_sent',
   'awaiting_confirmation',
@@ -27,6 +28,7 @@ export function getStatusAccentClass(status: InquiryStatus): string {
   switch (norm) {
     case 'new_inquiry':
       return 'text-[#1E4D6B]';
+    case 'cost_requested':
     case 'under_review':
     case 'awaiting_confirmation':
     case 'payment_pending':
@@ -96,6 +98,45 @@ export function buildNotificationTemplate(
         body: `${header}We are sharing an update regarding your travel inquiry for "${trip}".\n\nReference Code: ${ref}\nCurrent Status: ${statusLabel}\n\nPlease let us know if you have any questions or updates to your travel dates.${footer}`,
       };
   }
+}
+
+/**
+ * Integration Hook: Automated "Thank You + Request Cost Details" Email
+ * ----------------------------------------------------------------------
+ * Call this helper right after a visitor submits an inquiry or clicks
+ * "Request Cost Details" on the post-submit confirmation screen.
+ *
+ * Plug in your preferred email delivery provider here later:
+ * 1) EmailJS (client-side or server-side):
+ *    await emailjs.send(SERVICE_ID, TEMPLATE_ID, {
+ *      to_email: inquiry.email,
+ *      to_name: inquiry.fullName,
+ *      reference_code: inquiry.referenceCode,
+ *      trip_title: inquiry.packageTitle || inquiry.preferredDestination || 'Nepal Journey',
+ *      cost_detail_requested: Boolean(inquiry.costDetailRequested),
+ *    }, PUBLIC_KEY);
+ *
+ * 2) Firebase Trigger Email Extension (Firestore `/mail` collection):
+ *    await addDoc(collection(db, 'mail'), {
+ *      to: inquiry.email,
+ *      message: { subject, text: body },
+ *      inquiryId: inquiry.id,
+ *    });
+ */
+export async function triggerInquiryCostDetailEmailHook(
+  inquiry: InquiryRecord,
+  settings: SiteSettings,
+  options: { costDetailRequested: boolean },
+): Promise<{ prepared: boolean; subject: string; body: string }> {
+  const statusLabel = options.costDetailRequested ? 'Cost Details Requested' : 'New Inquiry';
+  const template = buildNotificationTemplate('acknowledgment', inquiry, settings, statusLabel);
+  return {
+    prepared: true,
+    subject: options.costDetailRequested
+      ? `Cost Details Requested [${inquiry.referenceCode}] — ${inquiry.packageTitle || inquiry.preferredDestination || 'Nepal Journey'}`
+      : template.subject,
+    body: template.body,
+  };
 }
 
 export function exportBookingsToCsv(records: InquiryRecord[], getStatusLabel: (s: InquiryStatus) => string) {

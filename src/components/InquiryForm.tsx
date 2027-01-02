@@ -1,18 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
-import { CheckCircle2, Download, MessageCircle, ShieldCheck } from 'lucide-react';
+import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
+import { CheckCircle2, Download, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/firebase';
 import { useApp } from '../context/AppContext';
 import { generateReferenceCode, isValidEmail, sanitizeString } from '../lib/firestoreValidation';
 import { trackConversion } from '../lib/analytics';
-import { buildWhatsAppUrl, exportBookingToPdf } from '../lib/bookingUtils';
+import {
+  buildWhatsAppUrl,
+  exportBookingToPdf,
+  triggerInquiryCostDetailEmailHook,
+} from '../lib/bookingUtils';
 import {
   buildBookingFingerprint,
   deriveBookingPriceStatus,
   isDuplicateBookingFingerprint,
   validateBookingDates,
 } from '../lib/financeCalculations';
-import { formatMoney } from '../lib/currency';
 import { InquiryRecord, InquiryType, TourFormatChoice } from '../types';
 
 interface InquiryFormProps {
@@ -92,6 +95,8 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   const submitLockRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<InquiryRecord | null>(null);
+  const [costRequestSubmitting, setCostRequestSubmitting] = useState(false);
+  const [costRequestError, setCostRequestError] = useState('');
 
   useEffect(() => {
     if (defaultPackageTitle) setPackageTitle(defaultPackageTitle);
@@ -102,10 +107,6 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   const selectedPackage = useMemo(
     () => (packageTitle ? masterRepo.resolvePackage({ title: packageTitle }) : undefined),
     [packageTitle, masterRepo],
-  );
-  const selectedPackagePricing = useMemo(
-    () => (selectedPackage ? masterRepo.getApprovedPricingForBooking(selectedPackage) : undefined),
-    [selectedPackage, masterRepo],
   );
 
   const toggleInterest = (key: string) => {
@@ -299,10 +300,16 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
         inquiry_type: mode,
         reference_code: referenceCode,
       });
-      setSubmittedRecord({
+      const createdRecord: InquiryRecord = {
         id: docId,
+        costDetailRequested: false,
         ...(payload as Omit<InquiryRecord, 'id' | 'createdAt'>),
+      };
+      await triggerInquiryCostDetailEmailHook(createdRecord, settings, {
+        costDetailRequested: false,
       });
+      setCostRequestError('');
+      setSubmittedRecord(createdRecord);
       resetForm();
     } catch (err) {
       console.error('Inquiry submission failed:', err);
@@ -310,6 +317,35 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
     } finally {
       submitLockRef.current = false;
       setSubmitting(false);
+    }
+  };
+
+  const handleRequestCostDetails = async () => {
+    if (!submittedRecord || submittedRecord.costDetailRequested || costRequestSubmitting) return;
+    setCostRequestSubmitting(true);
+    setCostRequestError('');
+    try {
+      await updateDoc(doc(db, 'inquiries', submittedRecord.id), {
+        costDetailRequested: true,
+        status: 'cost_requested',
+        updatedAt: serverTimestamp(),
+      });
+      const updatedRecord: InquiryRecord = {
+        ...submittedRecord,
+        costDetailRequested: true,
+        status: 'cost_requested',
+      };
+      await triggerInquiryCostDetailEmailHook(updatedRecord, settings, {
+        costDetailRequested: true,
+      });
+      setSubmittedRecord(updatedRecord);
+    } catch (err) {
+      console.error('Request cost details update failed:', err);
+      setCostRequestError(
+        t('forms.receipt.costRequestFailed', { ref: submittedRecord.referenceCode }),
+      );
+    } finally {
+      setCostRequestSubmitting(false);
     }
   };
 
@@ -321,6 +357,10 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   );
 
   if (submittedRecord) {
+    const activeStatusLabel = submittedRecord.costDetailRequested
+      ? t('forms.receipt.statusCostRequested')
+      : t('forms.receipt.statusValue');
+
     return (
       <div className="bg-[#F5F2EC] border border-[#1A3C2F]/25 p-6 sm:p-8 space-y-5">
         <div className="flex items-start gap-3">
@@ -331,7 +371,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
               {t('forms.receipt.refLabel')} <strong>{submittedRecord.referenceCode}</strong>
               <span className="mx-2 text-[#5A625D]" aria-hidden="true">·</span>
               {t('forms.receipt.statusLabel')}{' '}
-              <strong className="text-[#1E4D6B]">{t('forms.receipt.statusValue')}</strong>
+              <strong className="text-[#1E4D6B]">{activeStatusLabel}</strong>
             </p>
           </div>
         </div>
@@ -341,6 +381,27 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
           <strong className="text-[#1C201E]">{t('forms.receipt.bodyStrong')}</strong>{' '}
           {t('forms.receipt.bodyTail')}
         </p>
+
+        {submittedRecord.costDetailRequested ? (
+          <div className="bg-white border border-[#1A3C2F]/30 p-4 text-xs text-[#1A3C2F] space-y-1">
+            <p className="font-semibold flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {t('forms.receipt.costRequestConfirmedTitle')}
+            </p>
+            <p className="text-[#1C201E] leading-relaxed">
+              {t('forms.receipt.costRequestConfirmedBody', { ref: submittedRecord.referenceCode })}
+            </p>
+          </div>
+        ) : null}
+
+        {costRequestError ? (
+          <div
+            role="alert"
+            className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#991B1B] px-4 py-3 text-xs leading-relaxed"
+          >
+            {costRequestError}
+          </div>
+        ) : null}
 
         <div className="bg-white border border-[#1C201E]/10 p-4 text-xs text-[#5A625D] space-y-1">
           <p className="font-semibold text-[#1A3C2F]">{t('forms.receipt.workflowTitle')}</p>
@@ -361,10 +422,25 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
         </div>
 
         <div className="pt-2 flex flex-wrap gap-3">
+          {!submittedRecord.costDetailRequested && (
+            <button
+              type="button"
+              onClick={() => {
+                void handleRequestCostDetails();
+              }}
+              disabled={costRequestSubmitting}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium bg-[#1E4D6B] text-white hover:bg-[#163B52] disabled:opacity-60 transition-colors cursor-pointer"
+            >
+              <Mail className="w-4 h-4 shrink-0" aria-hidden="true" />
+              {costRequestSubmitting
+                ? t('forms.receipt.costRequestSending')
+                : t('forms.receipt.costRequestButton')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
-              void exportBookingToPdf(submittedRecord, settings, t('forms.receipt.statusValue'), false);
+              void exportBookingToPdf(submittedRecord, settings, activeStatusLabel, false);
             }}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F] bg-white hover:bg-[#FAF8F4] cursor-pointer"
           >
@@ -384,7 +460,10 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
           )}
           <button
             type="button"
-            onClick={() => setSubmittedRecord(null)}
+            onClick={() => {
+              setCostRequestError('');
+              setSubmittedRecord(null);
+            }}
             className="px-5 py-2.5 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors cursor-pointer"
           >
             {t('forms.receipt.another')}
@@ -503,8 +582,8 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                 ))}
               </select>
               {selectedPackage && (
-                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3.5 text-xs text-[#1C201E] space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
                     <p className="font-semibold text-[#1A3C2F]">
                       {selectedPackage.title}
                       {selectedPackage.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
@@ -519,68 +598,9 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                       {selectedPackage.region ? ` · ${selectedPackage.region}` : ''}
                     </p>
                   </div>
-
-                  {(() => {
-                    const unitRate = selectedPackagePricing?.unitPrice ?? 0;
-                    const rateCurrency = selectedPackagePricing?.currency ?? 'NPR';
-                    const hasConfiguredRate = unitRate > 0;
-                    const estimatedTotal = hasConfiguredRate
-                      ? unitRate * totalBookingTravelers
-                      : 0;
-
-                    return (
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[#1A3C2F]/12 tabular-nums">
-                        <div>
-                          <p className="text-[11px] text-[#5A625D] mb-0.5">
-                            {t('forms.bookingSummary.rateLabel')}
-                          </p>
-                          <p
-                            className={
-                              hasConfiguredRate
-                                ? 'text-sm font-semibold text-[#1A3C2F]'
-                                : 'text-sm font-medium text-[#9A6B1A]'
-                            }
-                          >
-                            {hasConfiguredRate
-                              ? formatMoney(unitRate, rateCurrency)
-                              : t('forms.bookingSummary.toBeConfirmed')}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-[11px] text-[#5A625D] mb-0.5">
-                            {t('forms.bookingSummary.qtyLabel')}
-                          </p>
-                          <p className="text-sm font-semibold text-[#1C201E]">
-                            {totalBookingTravelers === 1
-                              ? t('forms.bookingSummary.qtyTravelerSingular', {
-                                  count: totalBookingTravelers,
-                                })
-                              : t('forms.bookingSummary.qtyTravelers', {
-                                  count: totalBookingTravelers,
-                                })}
-                          </p>
-                        </div>
-
-                        <div className="sm:text-right">
-                          <p className="text-[11px] text-[#5A625D] mb-0.5">
-                            {t('forms.bookingSummary.totalLabel')}
-                          </p>
-                          <p
-                            className={
-                              hasConfiguredRate
-                                ? 'text-sm font-semibold text-[#1A3C2F]'
-                                : 'text-sm font-medium text-[#9A6B1A]'
-                            }
-                          >
-                            {hasConfiguredRate
-                              ? formatMoney(estimatedTotal, rateCurrency)
-                              : t('forms.bookingSummary.quotedOnInquiry')}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  <p className="font-medium text-[#1A3C2F]">
+                    {t('forms.bookingSummary.priceOnRequest')}
+                  </p>
                 </div>
               )}
             </label>
