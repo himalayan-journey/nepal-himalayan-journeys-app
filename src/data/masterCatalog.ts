@@ -16,14 +16,21 @@ import {
   DEFAULT_GALLERY_ITEMS,
   DEFAULT_SITE_SETTINGS,
   DEFAULT_TEAM,
+  IMAGES,
 } from './catalog';
-import { COMPLETE_DESTINATIONS_DIRECTORY } from './destinationsDirectory';
+import {
+  ALL_DESTINATION_ACTIVITIES,
+  COMPLETE_DESTINATIONS_DIRECTORY,
+  REGION_GROUPS,
+} from './destinationsDirectory';
 import { DEFAULT_PACKAGE_CATEGORIES } from './packageCategories';
 import { COMPLETE_PACKAGES_CATALOG } from './packagesCatalog';
+import { TREKKING_REGION_GROUPS } from './trekkingCatalog';
 import { DEFAULT_ADVENTURE_ACTIVITIES } from './adventureActivities';
 import { DEFAULT_ITINERARIES } from './itinerariesCatalog';
 import {
   createMasterDataRepository,
+  deduplicateBySlug,
   MasterDataRepository,
   MasterDataSnapshot,
   normalizePackageRecord,
@@ -35,13 +42,22 @@ import {
  */
 export const MASTER_DATA_VERSION = '2.0.0';
 
+export {
+  IMAGES,
+  REGION_GROUPS,
+  ALL_DESTINATION_ACTIVITIES,
+  TREKKING_REGION_GROUPS,
+};
+
 export const MASTER_SITE_SETTINGS: SiteSettings = DEFAULT_SITE_SETTINGS;
 
-export const MASTER_PACKAGES: TravelPackage[] = COMPLETE_PACKAGES_CATALOG.map((pkg, _idx, list) =>
-  normalizePackageRecord(pkg, list),
+export const MASTER_PACKAGES: TravelPackage[] = deduplicateBySlug(
+  COMPLETE_PACKAGES_CATALOG.map((pkg, _idx, list) => normalizePackageRecord(pkg, list)),
 );
 
-export const MASTER_DESTINATIONS: Destination[] = COMPLETE_DESTINATIONS_DIRECTORY;
+export const MASTER_DESTINATIONS: Destination[] = deduplicateBySlug(
+  COMPLETE_DESTINATIONS_DIRECTORY,
+);
 
 export const MASTER_ACTIVITIES: AdventureActivity[] = DEFAULT_ADVENTURE_ACTIVITIES;
 

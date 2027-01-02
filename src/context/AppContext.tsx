@@ -62,6 +62,7 @@ import {
 import { normalizeAdminRole } from '../lib/adminRbac';
 import {
   createMasterDataRepository,
+  deduplicateBySlug,
   MasterDataRepository,
   MasterDataSnapshot,
   normalizePackageRecord,
@@ -323,9 +324,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (!destSnap.empty) {
-        const docs = destSnap.docs
-          .map((d) => ({ id: d.id, ...(d.data() as Omit<Destination, 'id'>) }))
-          .filter((d) => !d.archived);
+        const docs = deduplicateBySlug(
+          destSnap.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Destination, 'id'>) }))
+            .filter((d) => !d.archived),
+        );
         setDestinations(docs);
         foundLive = true;
       }
@@ -337,9 +340,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (!pkgSnap.empty) {
         const rawList = pkgSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TravelPackage, 'id'>) }));
-        const pkgs = rawList
-          .map((raw) => normalizePackageRecord(raw, rawList))
-          .filter((p) => !p.archived && p.status === 'published');
+        const pkgs = deduplicateBySlug(
+          rawList
+            .map((raw) => normalizePackageRecord(raw, rawList))
+            .filter((p) => !p.archived && p.status === 'published'),
+        );
         setPackages(pkgs);
         foundLive = true;
       }

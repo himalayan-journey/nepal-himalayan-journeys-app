@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { TREKKING_REGION_GROUPS } from '../data/trekkingCatalog';
+import { TREKKING_REGION_GROUPS } from '../data/masterCatalog';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
 import { PackageCard } from '../components/PackageCard';
 import { EmptyState, LoadingState, PageHeader, SafetyNotice } from '../components/ui/PublicUi';

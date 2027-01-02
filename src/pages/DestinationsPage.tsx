@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ALL_DESTINATION_ACTIVITIES, REGION_GROUPS } from '../data/destinationsDirectory';
+import { ALL_DESTINATION_ACTIVITIES, REGION_GROUPS } from '../data/masterCatalog';
 import { usePageSeo } from '../lib/seo';
 import { LazyRouteMap } from '../components/LazyRouteMap';
 import { DestinationCard, EmptyState, LoadingState, PageHeader } from '../components/ui/PublicUi';

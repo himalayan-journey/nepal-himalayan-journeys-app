@@ -18,7 +18,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { IMAGES } from '../data/catalog';
+import { IMAGES } from '../data/masterCatalog';
 import {
   buildTravelAgencyJsonLd,
   buildWebSiteJsonLd,

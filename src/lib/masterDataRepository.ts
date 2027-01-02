@@ -496,7 +496,35 @@ export interface MasterDataRepository {
   validate: () => MasterDataValidationIssue[];
 }
 
-export function createMasterDataRepository(snapshot: MasterDataSnapshot): MasterDataRepository {
+/**
+ * Strictly deduplicates entities by normalized lowercase `slug`, preserving
+ * the first canonical entry so no destination or package ever appears twice.
+ */
+export function deduplicateBySlug<T extends { slug?: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of items) {
+    const key = cleanText(item.slug).toLowerCase();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
+}
+
+export function createMasterDataRepository(rawSnapshot: MasterDataSnapshot): MasterDataRepository {
+  const dedupedPackages = deduplicateBySlug(rawSnapshot.packages);
+  const dedupedDestinations = deduplicateBySlug(rawSnapshot.destinations);
+  const snapshot: MasterDataSnapshot =
+    dedupedPackages.length === rawSnapshot.packages.length &&
+    dedupedDestinations.length === rawSnapshot.destinations.length
+      ? rawSnapshot
+      : {
+          ...rawSnapshot,
+          packages: dedupedPackages,
+          destinations: dedupedDestinations,
+        };
+
   const pkgById = new Map<string, TravelPackage>();
   const pkgBySlug = new Map<string, TravelPackage>();
   const pkgByCode = new Map<string, TravelPackage>();
