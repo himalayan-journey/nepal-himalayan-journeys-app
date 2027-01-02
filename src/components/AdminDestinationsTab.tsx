@@ -16,6 +16,7 @@ import { REGION_GROUPS } from '../data/destinationsDirectory';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeString, toSlug } from '../lib/firestoreValidation';
 import { Destination, DestinationCategory, DifficultyLevel, TravelPackage } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminDestinationsTabProps {
   packages: TravelPackage[];
@@ -135,6 +136,7 @@ export function AdminDestinationsTab({
   const [allDests, setAllDests] = useState<Destination[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Destination | null>(null);
 
   const [editingDoc, setEditingDoc] = useState<Destination | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -399,6 +401,7 @@ export function AdminDestinationsTab({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'destinations', d.id));
+      setPendingDelete(null);
       await Promise.all([loadAllDestinations(), refreshPublicContent()]);
       onFlash(t('admin.destinationsCms.messages.deleted', { name: d.name }));
     } catch (err) {
@@ -1016,7 +1019,7 @@ export function AdminDestinationsTab({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => handleDelete(d)}
+                    onClick={() => setPendingDelete(d)}
                     aria-label={t('admin.destinationsCms.actions.deleteAria', { name: d.name })}
                     className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                   >
@@ -1028,6 +1031,22 @@ export function AdminDestinationsTab({
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete "${pendingDelete.name}"?` : undefined}
+        message={
+          pendingDelete
+            ? `This will permanently delete the destination "${pendingDelete.name}" from the directory. Consider archiving it instead if you may need it later.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) void handleDelete(pendingDelete);
+        }}
+      />
     </div>
   );
 }

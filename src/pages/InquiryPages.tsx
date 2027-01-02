@@ -4,6 +4,7 @@ import { Clock, Mail, MapPin, MessageCircle, Phone } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usePageSeo } from '../lib/seo';
 import { InquiryForm } from '../components/InquiryForm';
+import { PageHeader } from '../components/ui/PublicUi';
 
 export function CustomTripPage() {
   const { settings, t } = useApp();
@@ -11,17 +12,18 @@ export function CustomTripPage() {
     title: t('meta.customTrip.title'),
     description: t('meta.customTrip.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   return (
     <main className="max-w-5xl mx-auto px-6 sm:px-8 py-14 space-y-10">
-      <div className="max-w-2xl">
-        <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('customTrip.eyebrow')}</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-          {t('customTrip.title')}
-        </h1>
-        <p className="text-base text-[#5A625D] leading-relaxed">{t('customTrip.subtitle')}</p>
-      </div>
+      <PageHeader
+        eyebrow={t('customTrip.eyebrow')}
+        title={t('customTrip.title')}
+        description={t('customTrip.subtitle')}
+        maxWidthClass="max-w-2xl"
+      />
 
       <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-6 sm:p-10">
         <InquiryForm mode="custom_trip" />
@@ -31,25 +33,34 @@ export function CustomTripPage() {
 }
 
 export function BookingInquiryPage() {
-  const { settings, t } = useApp();
+  const { settings, masterRepo, t } = useApp();
   const [searchParams] = useSearchParams();
-  const preselectedPackage = searchParams.get('package') ?? '';
+  const rawPackage = searchParams.get('package') ?? '';
+  const packageId = searchParams.get('packageId') ?? '';
+  const packageCode = searchParams.get('packageCode') ?? '';
+  const resolvedPkg = masterRepo.resolvePackage({
+    id: packageId || undefined,
+    code: packageCode || undefined,
+    title: rawPackage || undefined,
+  });
+  const preselectedPackage = resolvedPkg?.title ?? rawPackage;
 
   usePageSeo({
     title: t('meta.booking.title'),
     description: t('meta.booking.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   return (
     <main className="max-w-5xl mx-auto px-6 sm:px-8 py-14 space-y-10">
-      <div className="max-w-2xl">
-        <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('booking.eyebrow')}</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-          {t('booking.title')}
-        </h1>
-        <p className="text-base text-[#5A625D] leading-relaxed">{t('booking.subtitle')}</p>
-      </div>
+      <PageHeader
+        eyebrow={t('booking.eyebrow')}
+        title={t('booking.title')}
+        description={t('booking.subtitle')}
+        maxWidthClass="max-w-2xl"
+      />
 
       <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-6 sm:p-10">
         <InquiryForm mode="booking" defaultPackageTitle={preselectedPackage} />
@@ -64,18 +75,19 @@ export function ContactPage() {
     title: t('meta.contact.title'),
     description: t('meta.contact.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   return (
     <main className="max-w-7xl mx-auto px-6 sm:px-8 py-14 grid grid-cols-1 lg:grid-cols-12 gap-14">
       <section className="lg:col-span-5 space-y-8">
-        <div>
-          <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('contact.eyebrow')}</p>
-          <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-            {t('contact.title')}
-          </h1>
-          <p className="text-base text-[#5A625D] leading-relaxed">{t('contact.subtitle')}</p>
-        </div>
+        <PageHeader
+          eyebrow={t('contact.eyebrow')}
+          title={t('contact.title')}
+          description={t('contact.subtitle')}
+          maxWidthClass="max-w-xl"
+        />
 
         <div className="space-y-5 text-sm">
           <div className="flex gap-3">
@@ -89,14 +101,24 @@ export function ContactPage() {
             <Mail className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <h2 className="font-semibold text-[#1C201E]">{t('contact.email')}</h2>
-              <p className="text-[#5A625D] mt-0.5">{settings.email}</p>
+              <a
+                href={`mailto:${settings.email}`}
+                className="text-[#5A625D] hover:text-[#1A3C2F] underline underline-offset-4 mt-0.5 inline-block"
+              >
+                {settings.email}
+              </a>
             </div>
           </div>
           <div className="flex gap-3">
             <Phone className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <h2 className="font-semibold text-[#1C201E]">{t('contact.telephone')}</h2>
-              <p className="text-[#5A625D] mt-0.5">{settings.phone}</p>
+              <a
+                href={`tel:${settings.phone.replace(/[^\d+]/g, '')}`}
+                className="text-[#5A625D] hover:text-[#1A3C2F] underline underline-offset-4 mt-0.5 inline-block tabular-nums"
+              >
+                {settings.phone}
+              </a>
             </div>
           </div>
           <div className="flex gap-3">

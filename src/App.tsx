@@ -5,6 +5,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { AnalyticsConsentBanner } from './components/AnalyticsConsentBanner';
+import { LoadingState } from './components/ui/PublicUi';
 import { HomePage } from './pages/HomePage';
 
 const AboutPage = lazy(() => import('./pages/AboutPages').then((m) => ({ default: m.AboutPage })));
@@ -32,6 +33,7 @@ const TermsPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default:
 const CancellationPolicyPage = lazy(() => import('./pages/LegalPage').then((m) => ({ default: m.CancellationPolicyPage })));
 const AdminDashboardPage = lazy(() => import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage })));
 const SharedItineraryPage = lazy(() => import('./pages/SharedItineraryPage').then((m) => ({ default: m.SharedItineraryPage })));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then((m) => ({ default: m.NotFoundPage })));
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -46,15 +48,12 @@ function AppRoutes() {
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#1C201E]">
+      <a href="#main-content" className="skip-link">
+        {t('common.skipToMain')}
+      </a>
       <Header />
-      <div className="flex-1">
-        <Suspense
-          fallback={
-            <div className="max-w-7xl mx-auto px-6 py-24 text-center text-sm text-[#5A625D]">
-              {t('common.loading')}
-            </div>
-          }
-        >
+      <div id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
+        <Suspense fallback={<LoadingState label={t('common.loading')} />}>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/about" element={<AboutPage />} />
@@ -132,7 +131,7 @@ function AppRoutes() {
             <Route path="/cancellation-policy" element={<CancellationPolicyPage />} />
             <Route path="/admin" element={<AdminDashboardPage />} />
 
-            <Route path="*" element={<HomePage />} />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>
       </div>

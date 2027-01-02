@@ -67,6 +67,25 @@ function getNestedValue(dict: LocaleDictionary | undefined, key: string): string
 
 export type TranslationVars = Record<string, string | number>;
 
+const OG_LOCALE_MAP: Record<LanguageCode, string> = {
+  en: 'en_US',
+  ne: 'ne_NP',
+  ja: 'ja_JP',
+  'zh-CN': 'zh_CN',
+  fr: 'fr_FR',
+};
+
+export function getOgLocale(lang: LanguageCode): string {
+  return OG_LOCALE_MAP[lang] || 'en_US';
+}
+
+export function hasTranslationKey(key: string, lang: LanguageCode = DEFAULT_LANGUAGE): boolean {
+  const dict = REGISTERED_LOCALES[lang] ?? REGISTERED_LOCALES[DEFAULT_LANGUAGE];
+  return getNestedValue(dict, key) !== undefined;
+}
+
+const warnedMissingKeys = new Set<string>();
+
 export function translate(
   lang: LanguageCode,
   key: string,
@@ -74,7 +93,19 @@ export function translate(
 ): string {
   const activeDict = REGISTERED_LOCALES[lang];
   const fallbackDict = REGISTERED_LOCALES[DEFAULT_LANGUAGE];
-  let template = getNestedValue(activeDict, key) ?? getNestedValue(fallbackDict, key) ?? key;
+  const resolved = getNestedValue(activeDict, key) ?? getNestedValue(fallbackDict, key);
+
+  if (resolved === undefined) {
+    const isDev =
+      typeof import.meta !== 'undefined' &&
+      Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+    if (isDev && !warnedMissingKeys.has(key)) {
+      warnedMissingKeys.add(key);
+      console.warn(`[i18n] Missing translation key: "${key}"`);
+    }
+  }
+
+  let template = resolved ?? key;
 
   if (vars) {
     template = template.replace(/\{\{(\w+)\}\}/g, (_, token: string) =>

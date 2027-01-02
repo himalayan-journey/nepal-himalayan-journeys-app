@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   collection,
@@ -43,21 +43,50 @@ import { normalizeBookingStatus } from '../lib/bookingUtils';
 import { db } from '../lib/firebase';
 import { isValidEmail, sanitizeString } from '../lib/firestoreValidation';
 import { usePageSeo } from '../lib/seo';
-import { AdminActivitiesTab } from '../components/AdminActivitiesTab';
-import { AdminActivityLogsTab } from '../components/AdminActivityLogsTab';
-import { AdminBlogTab } from '../components/AdminBlogTab';
-import { AdminBookingsTab } from '../components/AdminBookingsTab';
-import { AdminCustomersTab } from '../components/AdminCustomersTab';
-import { AdminDestinationsTab } from '../components/AdminDestinationsTab';
-import { AdminFinanceTab } from '../components/AdminFinanceTab';
-import { AdminGalleryTab } from '../components/AdminGalleryTab';
-import { AdminItinerariesTab } from '../components/AdminItinerariesTab';
-import { AdminOverviewTab } from '../components/AdminOverviewTab';
-import { AdminPackagesTab } from '../components/AdminPackagesTab';
-import { AdminRolesTab } from '../components/AdminRolesTab';
-import { AdminSettingsTab } from '../components/AdminSettingsTab';
-import { AdminTrekkingTab } from '../components/AdminTrekkingTab';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+
+const AdminActivitiesTab = React.lazy(() =>
+  import('../components/AdminActivitiesTab').then((m) => ({ default: m.AdminActivitiesTab })),
+);
+const AdminActivityLogsTab = React.lazy(() =>
+  import('../components/AdminActivityLogsTab').then((m) => ({ default: m.AdminActivityLogsTab })),
+);
+const AdminBlogTab = React.lazy(() =>
+  import('../components/AdminBlogTab').then((m) => ({ default: m.AdminBlogTab })),
+);
+const AdminBookingsTab = React.lazy(() =>
+  import('../components/AdminBookingsTab').then((m) => ({ default: m.AdminBookingsTab })),
+);
+const AdminCustomersTab = React.lazy(() =>
+  import('../components/AdminCustomersTab').then((m) => ({ default: m.AdminCustomersTab })),
+);
+const AdminDestinationsTab = React.lazy(() =>
+  import('../components/AdminDestinationsTab').then((m) => ({ default: m.AdminDestinationsTab })),
+);
+const AdminFinanceTab = React.lazy(() =>
+  import('../components/AdminFinanceTab').then((m) => ({ default: m.AdminFinanceTab })),
+);
+const AdminGalleryTab = React.lazy(() =>
+  import('../components/AdminGalleryTab').then((m) => ({ default: m.AdminGalleryTab })),
+);
+const AdminItinerariesTab = React.lazy(() =>
+  import('../components/AdminItinerariesTab').then((m) => ({ default: m.AdminItinerariesTab })),
+);
+const AdminOverviewTab = React.lazy(() =>
+  import('../components/AdminOverviewTab').then((m) => ({ default: m.AdminOverviewTab })),
+);
+const AdminPackagesTab = React.lazy(() =>
+  import('../components/AdminPackagesTab').then((m) => ({ default: m.AdminPackagesTab })),
+);
+const AdminRolesTab = React.lazy(() =>
+  import('../components/AdminRolesTab').then((m) => ({ default: m.AdminRolesTab })),
+);
+const AdminSettingsTab = React.lazy(() =>
+  import('../components/AdminSettingsTab').then((m) => ({ default: m.AdminSettingsTab })),
+);
+const AdminTrekkingTab = React.lazy(() =>
+  import('../components/AdminTrekkingTab').then((m) => ({ default: m.AdminTrekkingTab })),
+);
 import {
   AdminActivityLog,
   AdminModule,
@@ -596,6 +625,12 @@ export function AdminDashboardPage() {
 
   const handleConfirmDelete = async () => {
     if (!confirmDelete) return;
+    const targetMod: AdminModule = confirmDelete.col === 'reviews' ? 'reviews' : confirmDelete.col === 'faqs' ? 'faqs' : 'team';
+    if (!canSee(targetMod)) {
+      setErrorMsg('You do not have permission to modify this module.');
+      setConfirmDelete(null);
+      return;
+    }
     setBusy(true);
     try {
       await deleteDoc(doc(db, confirmDelete.col, confirmDelete.id));
@@ -623,6 +658,10 @@ export function AdminDashboardPage() {
   };
 
   const updateReviewStatus = async (id: string, status: ReviewStatus) => {
+    if (!canSee('reviews')) {
+      setErrorMsg('You do not have permission to moderate reviews.');
+      return;
+    }
     setBusy(true);
     try {
       await updateDoc(doc(db, 'reviews', id), { status });
@@ -647,6 +686,10 @@ export function AdminDashboardPage() {
 
   const saveFaq = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSee('faqs')) {
+      setErrorMsg('You do not have permission to manage FAQs.');
+      return;
+    }
     setBusy(true);
     try {
       const id = editingFaq?.id || `faq-${Date.now()}`;
@@ -684,6 +727,10 @@ export function AdminDashboardPage() {
 
   const saveTeamMember = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSee('team')) {
+      setErrorMsg('You do not have permission to manage team members.');
+      return;
+    }
     setBusy(true);
     try {
       const id = editingMember?.id || `team-${Date.now()}`;
@@ -865,6 +912,11 @@ export function AdminDashboardPage() {
             </div>
           )}
 
+          <Suspense
+            fallback={
+              <div className="py-12 text-center text-sm text-[#5A625D]">{t('common.loading')}</div>
+            }
+          >
           {activeModule === 'overview' && (
             <AdminOverviewTab
               packages={packages}
@@ -1299,6 +1351,7 @@ export function AdminDashboardPage() {
           {activeModule === 'activity_logs' && canSee('activity_logs') && (
             <AdminActivityLogsTab logs={activityLogs} onReload={loadAdminRecords} />
           )}
+          </Suspense>
         </main>
       </div>
 

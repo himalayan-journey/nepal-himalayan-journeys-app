@@ -11,6 +11,8 @@ export function AboutPage() {
     title: t('meta.about.title'),
     description: t('meta.about.description', { companyName: settings.companyName }),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   return (
@@ -87,6 +89,8 @@ export function TeamPage() {
     title: t('meta.team.title'),
     description: t('meta.team.description', { companyName: settings.companyName }),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   return (
@@ -129,6 +133,8 @@ export function ServicesPage() {
     title: t('meta.services.title'),
     description: t('meta.services.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   const serviceKeys = [

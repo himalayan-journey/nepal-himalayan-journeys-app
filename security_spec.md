@@ -1,33 +1,45 @@
-# Security Specification & Payload-First TDD
+# Security Specification & RBAC Matrix (Phase 6)
 
-## 1. Data Invariants
-1. **Default Deny**: All unspecified Firestore paths reject reads and writes.
-2. **RBAC Admin Gate**: Administrative mutations (`siteSettings`, `destinations`, `packages`, `blogPosts`, `galleryItems`, `faqs`, `teamMembers`, `inquiries` read/update/delete, `reviews` moderation) require a verified Firebase Auth user whose email matches the bootstrapped verified admin email (`ttfinance.app@gmail.com`) OR who has an existing record in `/admins/{request.auth.uid}`.
-3. **Email Spoofing Guard**: Any email check MUST verify `request.auth.token.email_verified == true`.
-4. **PII Isolation**: `/inquiries` contains personal contact data (`email`, `phone`, `fullName`). Public visitors may ONLY `create` a strictly validated inquiry with `status == 'new'` and `createdAt == request.time`. Only admins can `get`, `list`, `update`, or `delete` inquiries.
-5. **Review Moderation Gate**: Public visitors may submit a review ONLY with `status == 'pending'`, `rating` between 1 and 5, bounded text length, and `createdAt == request.time`. Public `list` and `get` ONLY expose documents where `resource.data.status == 'approved'`.
-6. **Public Draft Isolation**: `destinations`, `packages`, and `blogPosts` allow public reads only when `resource.data.published == true`.
-7. **Temporal Integrity**: `createdAt` must equal `request.time` on creation and remain immutable on update. `updatedAt` must equal `request.time` on write.
-8. **Strict Key & Type Guards**: Every write validates required + allowed keys via `hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update, bounded `.size()` on every string and array, and `isValidId()` on document path IDs.
+## 1. Role-Based Access Control (RBAC) Matrix
 
-## 2. The "Dirty Dozen" Attack Payloads (All Must Return PERMISSION_DENIED)
-1. **Unauthenticated Inquiry Read**: `GET /inquiries/inq-1` without auth.
-2. **Non-Admin Inquiry List**: `LIST /inquiries` as a regular verified user.
-3. **Pre-Approved Review Spoof**: `POST /reviews/rev-1` with `{ status: "approved", ... }`.
-4. **Shadow Field Injection on Inquiry**: `POST /inquiries/inq-2` with extra `{ isAdmin: true }`.
-5. **Fake Booking Status on Inquiry Create**: `POST /inquiries/inq-3` with `{ status: "quoted" }`.
-6. **Forged Timestamp on Review**: `POST /reviews/rev-2` with client `createdAt` != `request.time`.
-7. **Unverified Admin Email Spoof**: `PUT /siteSettings/company` with `email: "ttfinance.app@gmail.com"` and `email_verified: false`.
-8. **Oversized String Poisoning**: `POST /inquiries/inq-4` with `message` > 3000 chars.
-9. **ID Poisoning**: `POST /inquiries/../../../bad$id!` with invalid path characters.
-10. **Self-Granted Admin Role**: `POST /admins/<uid>` by a non-admin user.
-11. **Draft Package Leak**: `GET /packages/pkg-draft` by unauthenticated visitor when `published == false`.
-12. **Rating Out-of-Bounds**: `POST /reviews/rev-3` with `rating: 99`.
+All privileged operations require a verified Firebase Auth account (`request.auth.token.email_verified == true`). Roles are sourced strictly from `/admins/{uid}` (never from client-supplied fields or unverified email claims). `active == false` immediately revokes all access.
 
-## 3. Red Team Verification Checklist
-- Default-deny catch-all rule placed first inside `match /databases/{database}/documents`.
-- Every `allow list` validates `resource.data` directly (no blanket `isSignedIn()` or client-delegated security).
-- Every `allow update` wraps logic in `isValid[Entity](incoming())`.
-- Zero usage of `request.resource` inside `allow read` or `allow delete`.
-- All strings checked with `.size()`. All IDs validated with `isValidId()`.
-- Verified via `@firebase/eslint-plugin-security-rules`.
+| Role | Packages / Trekking / Services | Destinations / Itineraries / Blog / Gallery / FAQs / Team | Adventure Activities | Bookings / Inquiries | Customers & Newsletter PII | Reviews | Finance (Payments, Refunds, Invoices, Config, Audit) | Settings | Roles (`/admins`) | Activity Logs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Public (unauthenticated) | Read `published == true` | Read `published == true` (gallery/faqs/team public) | Read `published == true` | Create `new`/`new_inquiry` only (no admin fields, no `confirmed` price) | Create newsletter only | Read `approved`; create `pending` only | Read non-secret `paymentConfig` only | Read `siteSettings` | Denied | Denied |
+| Authenticated non-admin / unverified | Same as public | Same as public | Same as public | Same as public | Same as public | Same as public | Same as public | Read `siteSettings` | Denied | Denied |
+| `staff` (active) | Only if module in `assignedModules` | Only if module in `assignedModules` | Only if `activities` in `assignedModules` | Create/Read/Update only if `bookings` in `assignedModules` (**no delete**) | Only if `customers` in `assignedModules` (**no delete**) | Only if `reviews` in `assignedModules` | Only if `finance` in `assignedModules` (cannot self-verify online gateways or delete) | Only if `settings` in `assignedModules` | **Always Denied** (`roles` blocked in `assignedModules`) | Append own log; read only if `activity_logs` in `assignedModules` |
+| `content_manager` (active) | Denied drafts/writes | Full CRUD on destinations, itineraries, blog, gallery, faqs, team | Denied drafts/writes | Denied | Denied | Full moderation | Denied | Denied | Denied | Append own log only |
+| `booking_manager` (active) | Denied drafts/writes | Denied drafts/writes | Denied drafts/writes | Read/Update (**no permanent delete**) | Read/Create/Update (**no permanent delete**) | Full moderation | Denied | Denied | Denied | Append own log only |
+| `administrator` / legacy `admin` (active) | Full CRUD | Full CRUD | Full CRUD | Full CRUD incl. delete | Full CRUD incl. delete | Full moderation | Full ledger ops (draft delete = `super_admin` only; payments/refunds/locks/logs never deleted) | Read/Update | Read only (no create/update/delete) | Append own log + read |
+| `super_admin` / bootstrapped verified email | Full CRUD | Full CRUD | Full CRUD | Full CRUD incl. delete | Full CRUD incl. delete | Full moderation | Full ledger ops incl. draft invoice delete | Full CRUD | Full CRUD | Append own log + read |
+
+## 2. Core Data Invariants
+1. **Default Deny**: First rule block in both `firestore.rules` and `storage.rules` denies all unspecified paths.
+2. **Email Spoofing Guard**: Bootstrapped admin and all `admins/{uid}` lookups mandate `request.auth.token.email_verified == true`.
+3. **No Module Bleed / Escalation**: `hasAssignedModule(mod)` requires `myAdminDoc().role == 'staff'`, and `isValidAdminUser` explicitly forbids `'roles'` inside `assignedModules`.
+4. **Actor Identity Binding**: Audit logs (`adminActivityLogs`, `paymentAuditLogs`), `payments`, `refunds`, and `invoices` enforce server-side equality between document actor UID/email and `request.auth.uid` / `request.auth.token.email`.
+5. **Immutable Records**: `adminActivityLogs`, `paymentAuditLogs`, `transactionRefs`, `invoiceNumbers`, `payments` (`delete`), and `refunds` (`delete`) prohibit deletion/tampering.
+6. **Least-Privilege PII & Drafts**: `newsletterSubscribers` requires `canManageCustomers()`; `inquiries` and `customers` permanent delete requires `isAdministrator()`; unpublished drafts are restricted to each module's manager role (never blanket `isAdmin()`).
+7. **Server-Side Auth & Headers**: `POST /api/finance/validate-calculation` and `POST /api/payments/verify/:provider` verify Firebase RS256 ID tokens against Google public certs and enforce `email_verified == true`, rate limiting, and hardened HTTP headers.
+8. **Storage Confinement**: `storage.rules` defaults to deny, restricts writes under `/public-media/**` strictly to verified content/admin roles with filename regex, MIME allowlist (`image/(jpeg|png|webp|avif)` or `application/pdf`), and file size limits (10 MB images, 15 MB PDFs).
+
+## 3. Expanded Adversarial Test Scenarios (All Must Be Denied)
+1. Unauthenticated read/list on `inquiries`, `customers`, `payments`, `refunds`, `invoices`, `adminActivityLogs`, `paymentAuditLogs`, `newsletterSubscribers`.
+2. Non-admin verified user read/write on `admins`, `inquiries`, `payments`, `siteSettings`.
+3. Spoofed bootstrapped email with `email_verified: false`.
+4. Inactive admin (`active: false`) attempting any privileged read or write.
+5. `staff` with `assignedModules: ['bookings']` attempting to read/write `payments` or delete `inquiries`.
+6. `staff` with `assignedModules: ['roles']` injected via client payload.
+7. `content_manager` attempting to read `inquiries`, `customers`, `newsletterSubscribers`, or `payments`.
+8. `booking_manager` attempting to permanently delete `inquiries` or `customers` or read `payments`.
+9. `administrator` attempting to create/update/delete `/admins/{uid}` or delete a draft invoice.
+10. Public inquiry creation injecting `priceStatus: 'confirmed'`, `assignedAdminUid`, or `quotationAmountNpr`.
+11. Shadow field injection (`{ isAdmin: true }`) on any collection create or update.
+12. Audit log spoofing (`actorEmail != request.auth.token.email`) or deleting/updating an existing audit log or `invoiceNumbers` lock.
+13. Client-side online gateway payment simulation (`status: 'verified_paid'` on `stripe`/`esewa`/`khalti`/`fonepay`).
+14. Raw card field submission (`cardNumber`, `cvv`, `pan`) to `/api/finance/validate-calculation` or `/api/payments/*`.
+15. Missing or forged Bearer JWT on `/api/finance/validate-calculation` and `/api/payments/verify/stripe`.
+16. Oversized upload (> 10 MB image / > 15 MB PDF) or executable MIME type to `storage.rules`, or public read of `/private/*`.
+17. Draft package/destination/itinerary/blog read by unauthenticated visitor or unrelated `staff` role.
+18. Path/ID poisoning (`../../../bad$id!`) on any single-document rule.

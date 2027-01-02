@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   onAuthStateChanged,
   sendPasswordResetEmail,
@@ -38,17 +38,18 @@ import {
   TravelPackage,
 } from '../types';
 import {
-  DEFAULT_BLOG_POSTS,
-  DEFAULT_FAQS,
-  DEFAULT_GALLERY_ITEMS,
-  DEFAULT_SITE_SETTINGS,
-  DEFAULT_TEAM,
-} from '../data/catalog';
-import { COMPLETE_DESTINATIONS_DIRECTORY } from '../data/destinationsDirectory';
-import { DEFAULT_PACKAGE_CATEGORIES } from '../data/packageCategories';
-import { COMPLETE_PACKAGES_CATALOG } from '../data/packagesCatalog';
-import { DEFAULT_ADVENTURE_ACTIVITIES } from '../data/adventureActivities';
-import { DEFAULT_ITINERARIES } from '../data/itinerariesCatalog';
+  MASTER_ACTIVITIES,
+  MASTER_BLOG_POSTS,
+  MASTER_CATEGORIES,
+  MASTER_DATA_VERSION,
+  MASTER_DESTINATIONS,
+  MASTER_FAQS,
+  MASTER_GALLERY_ITEMS,
+  MASTER_ITINERARIES,
+  MASTER_PACKAGES,
+  MASTER_SITE_SETTINGS,
+  MASTER_TEAM,
+} from '../data/masterCatalog';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
@@ -59,7 +60,12 @@ import {
   testFirestoreConnection,
 } from '../lib/firebase';
 import { normalizeAdminRole } from '../lib/adminRbac';
-import { normalizePackageStatus } from '../lib/packageHelpers';
+import {
+  createMasterDataRepository,
+  MasterDataRepository,
+  MasterDataSnapshot,
+  normalizePackageRecord,
+} from '../lib/masterDataRepository';
 import { syncGscVerificationMeta } from '../lib/analytics';
 import { isSafeHttpOrRelativeUrl, resolveAssetUrl } from '../lib/firestoreValidation';
 import {
@@ -94,7 +100,11 @@ interface AppContextValue {
   sendPasswordReset: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
 
-  // Public content (Firestore-backed with baseline defaults)
+  // Centralized Master Data Source of Truth
+  masterData: MasterDataSnapshot;
+  masterRepo: MasterDataRepository;
+
+  // Public content convenience accessors (derived from masterData)
   settings: SiteSettings;
   destinations: Destination[];
   packageCategories: PackageCategoryRecord[];
@@ -142,21 +152,56 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [assignedModules, setAssignedModules] = useState<AdminModule[]>([]);
   const [adminInactive, setAdminInactive] = useState(false);
 
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [destinations, setDestinations] = useState<Destination[]>(COMPLETE_DESTINATIONS_DIRECTORY);
-  const [packageCategories, setPackageCategories] = useState<PackageCategoryRecord[]>(DEFAULT_PACKAGE_CATEGORIES);
-  const [packages, setPackages] = useState<TravelPackage[]>(COMPLETE_PACKAGES_CATALOG);
-  const [adventureActivities, setAdventureActivities] = useState<AdventureActivity[]>(DEFAULT_ADVENTURE_ACTIVITIES);
+  const [settings, setSettings] = useState<SiteSettings>(MASTER_SITE_SETTINGS);
+  const [destinations, setDestinations] = useState<Destination[]>(MASTER_DESTINATIONS);
+  const [packageCategories, setPackageCategories] = useState<PackageCategoryRecord[]>(MASTER_CATEGORIES);
+  const [packages, setPackages] = useState<TravelPackage[]>(MASTER_PACKAGES);
+  const [adventureActivities, setAdventureActivities] = useState<AdventureActivity[]>(MASTER_ACTIVITIES);
   const [itineraries, setItineraries] = useState<ItineraryTemplate[]>(
-    DEFAULT_ITINERARIES.filter((it) => it.published),
+    MASTER_ITINERARIES.filter((it) => it.published),
   );
-  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(DEFAULT_BLOG_POSTS);
-  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(DEFAULT_GALLERY_ITEMS);
+  const [blogPosts, setBlogPosts] = useState<BlogPost[]>(MASTER_BLOG_POSTS);
+  const [galleryItems, setGalleryItems] = useState<GalleryItem[]>(MASTER_GALLERY_ITEMS);
   const [approvedReviews, setApprovedReviews] = useState<ReviewRecord[]>([]);
-  const [faqs, setFaqs] = useState<FaqItem[]>(DEFAULT_FAQS);
-  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(DEFAULT_TEAM);
+  const [faqs, setFaqs] = useState<FaqItem[]>(MASTER_FAQS);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>(MASTER_TEAM);
   const [contentLoading, setContentLoading] = useState(true);
   const [usingLiveDatabase, setUsingLiveDatabase] = useState(false);
+
+  const masterData = useMemo<MasterDataSnapshot>(
+    () => ({
+      version: MASTER_DATA_VERSION,
+      source: usingLiveDatabase ? 'firestore' : 'baseline',
+      packages,
+      destinations,
+      activities: adventureActivities,
+      categories: packageCategories,
+      itineraries,
+      blogPosts,
+      galleryItems,
+      faqs,
+      teamMembers,
+      settings,
+    }),
+    [
+      usingLiveDatabase,
+      packages,
+      destinations,
+      adventureActivities,
+      packageCategories,
+      itineraries,
+      blogPosts,
+      galleryItems,
+      faqs,
+      teamMembers,
+      settings,
+    ],
+  );
+
+  const masterRepo = useMemo<MasterDataRepository>(
+    () => createMasterDataRepository(masterData),
+    [masterData],
+  );
 
   useEffect(() => {
     localStorage.setItem('nhj_currency', currency);
@@ -236,18 +281,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return unsub;
   }, []);
 
+  const refreshSeqRef = useRef(0);
+
   const refreshPublicContent = useCallback(async () => {
+    const seq = ++refreshSeqRef.current;
     setContentLoading(true);
     try {
       let foundLive = false;
 
-      const settingsSnap = await getDoc(doc(db, 'siteSettings', 'company'));
-      if (settingsSnap.exists()) {
-        setSettings({ ...DEFAULT_SITE_SETTINGS, ...(settingsSnap.data() as SiteSettings) });
-        foundLive = true;
-      }
-
-      const [destSnap, pkgCatSnap, pkgSnap, actSnap, itinSnap, blogSnap, galSnap, revSnap, faqSnap, teamSnap] = await Promise.all([
+      const [
+        settingsSnap,
+        destSnap,
+        pkgCatSnap,
+        pkgSnap,
+        actSnap,
+        itinSnap,
+        blogSnap,
+        galSnap,
+        revSnap,
+        faqSnap,
+        teamSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'siteSettings', 'company')),
         getDocs(query(collection(db, 'destinations'), where('published', '==', true), limit(80))),
         getDocs(query(collection(db, 'packageCategories'), limit(40))),
         getDocs(query(collection(db, 'packages'), where('published', '==', true), limit(80))),
@@ -259,6 +314,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         getDocs(query(collection(db, 'faqs'), limit(40))),
         getDocs(query(collection(db, 'teamMembers'), limit(20))),
       ]);
+
+      if (seq !== refreshSeqRef.current) return;
+
+      if (settingsSnap.exists()) {
+        setSettings({ ...MASTER_SITE_SETTINGS, ...(settingsSnap.data() as SiteSettings) });
+        foundLive = true;
+      }
 
       if (!destSnap.empty) {
         const docs = destSnap.docs
@@ -274,11 +336,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setPackageCategories(cats);
       }
       if (!pkgSnap.empty) {
-        const pkgs = pkgSnap.docs
-          .map((d) => {
-            const raw = { id: d.id, ...(d.data() as Omit<TravelPackage, 'id'>) };
-            return { ...raw, status: normalizePackageStatus(raw) };
-          })
+        const rawList = pkgSnap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<TravelPackage, 'id'>) }));
+        const pkgs = rawList
+          .map((raw) => normalizePackageRecord(raw, rawList))
           .filter((p) => !p.archived && p.status === 'published');
         setPackages(pkgs);
         foundLive = true;
@@ -320,7 +380,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (err) {
       console.warn('Loading baseline content (Firestore rules may not be deployed yet):', err);
     } finally {
-      setContentLoading(false);
+      if (seq === refreshSeqRef.current) {
+        setContentLoading(false);
+      }
     }
   }, []);
 
@@ -348,133 +410,225 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminInactive(false);
   }, []);
 
+  /**
+   * Non-destructive baseline seeding: checks existing Firestore docs first and
+   * only inserts records that do NOT already exist, so live admin edits
+   * (pricing, descriptions, images, itineraries) are never overwritten.
+   */
   const seedBaselineContentToFirestore = useCallback(async () => {
     try {
-      const { id: _ignoredSettingsId, ...settingsPayload } = DEFAULT_SITE_SETTINGS as SiteSettings & {
-        id?: string;
+      const settingsRef = doc(db, 'siteSettings', 'company');
+      const settingsSnap = await getDoc(settingsRef);
+      if (!settingsSnap.exists()) {
+        const { id: _ignoredSettingsId, ...settingsPayload } = MASTER_SITE_SETTINGS as SiteSettings & {
+          id?: string;
+        };
+        void _ignoredSettingsId;
+        await setDoc(settingsRef, {
+          ...settingsPayload,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      const existingIdsByCol = async (colName: string): Promise<Set<string>> => {
+        const snap = await getDocs(collection(db, colName));
+        return new Set(snap.docs.map((d) => d.id));
       };
-      void _ignoredSettingsId;
-      await setDoc(doc(db, 'siteSettings', 'company'), {
-        ...settingsPayload,
-        updatedAt: serverTimestamp(),
-      });
+
+      const [
+        existingDests,
+        existingCats,
+        existingPkgs,
+        existingActs,
+        existingItins,
+        existingBlogs,
+        existingGal,
+        existingFaqs,
+        existingTeam,
+      ] = await Promise.all([
+        existingIdsByCol('destinations'),
+        existingIdsByCol('packageCategories'),
+        existingIdsByCol('packages'),
+        existingIdsByCol('adventureActivities'),
+        existingIdsByCol('itineraries'),
+        existingIdsByCol('blogPosts'),
+        existingIdsByCol('galleryItems'),
+        existingIdsByCol('faqs'),
+        existingIdsByCol('teamMembers'),
+      ]);
 
       const batch = writeBatch(db);
-      for (const d of COMPLETE_DESTINATIONS_DIRECTORY) {
+      let writes = 0;
+
+      for (const d of MASTER_DESTINATIONS) {
+        if (existingDests.has(d.id)) continue;
         const { id, ...data } = d;
         batch.set(doc(db, 'destinations', id), {
           ...data,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const c of DEFAULT_PACKAGE_CATEGORIES) {
+      for (const c of MASTER_CATEGORIES) {
+        if (existingCats.has(c.id)) continue;
         const { id, ...data } = c;
         batch.set(doc(db, 'packageCategories', id), {
           ...data,
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const p of COMPLETE_PACKAGES_CATALOG) {
+      for (const p of MASTER_PACKAGES) {
+        if (existingPkgs.has(p.id)) continue;
         const { id, ...data } = p;
         batch.set(doc(db, 'packages', id), {
           ...data,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const a of DEFAULT_ADVENTURE_ACTIVITIES) {
+      for (const a of MASTER_ACTIVITIES) {
+        if (existingActs.has(a.id)) continue;
         const { id, ...data } = a;
         batch.set(doc(db, 'adventureActivities', id), {
           ...data,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const it of DEFAULT_ITINERARIES) {
+      for (const it of MASTER_ITINERARIES) {
+        if (existingItins.has(it.id)) continue;
         const { id, ...data } = it;
         batch.set(doc(db, 'itineraries', id), {
           ...data,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const b of DEFAULT_BLOG_POSTS) {
+      for (const b of MASTER_BLOG_POSTS) {
+        if (existingBlogs.has(b.id)) continue;
         const { id, ...data } = b;
         batch.set(doc(db, 'blogPosts', id), {
           ...data,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const g of DEFAULT_GALLERY_ITEMS) {
+      for (const g of MASTER_GALLERY_ITEMS) {
+        if (existingGal.has(g.id)) continue;
         const { id, ...data } = g;
         batch.set(doc(db, 'galleryItems', id), {
           ...data,
           createdAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const f of DEFAULT_FAQS) {
+      for (const f of MASTER_FAQS) {
+        if (existingFaqs.has(f.id)) continue;
         const { id, ...data } = f;
         batch.set(doc(db, 'faqs', id), {
           ...data,
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      for (const m of DEFAULT_TEAM) {
+      for (const m of MASTER_TEAM) {
+        if (existingTeam.has(m.id)) continue;
         const { id, ...data } = m;
         batch.set(doc(db, 'teamMembers', id), {
           ...data,
           updatedAt: serverTimestamp(),
         });
+        writes += 1;
       }
-      await batch.commit();
+
+      if (writes > 0) {
+        await batch.commit();
+      }
       await refreshPublicContent();
     } catch (error) {
       handleFirestoreError(error, OperationType.WRITE, 'seed');
     }
   }, [refreshPublicContent]);
 
-  return (
-    <AppContext.Provider
-      value={{
-        currency,
-        setCurrency,
-        language,
-        setLanguage,
-        availableLocales: AVAILABLE_LOCALES,
-        languageSwitcherEnabled: LANGUAGE_SWITCHER_ENABLED,
-        t,
-        user,
-        authReady,
-        isAdmin,
-        adminRole,
-        assignedModules,
-        adminInactive,
-        signInAdmin,
-        signInWithEmail,
-        sendPasswordReset,
-        signOutUser,
-        settings,
-        destinations,
-        packageCategories,
-        packages,
-        adventureActivities,
-        itineraries,
-        blogPosts,
-        galleryItems,
-        approvedReviews,
-        faqs,
-        teamMembers,
-        contentLoading,
-        usingLiveDatabase,
-        refreshPublicContent,
-        seedBaselineContentToFirestore,
-      }}
-    >
-      {children}
-    </AppContext.Provider>
+  const contextValue = useMemo<AppContextValue>(
+    () => ({
+      currency,
+      setCurrency,
+      language,
+      setLanguage,
+      availableLocales: AVAILABLE_LOCALES,
+      languageSwitcherEnabled: LANGUAGE_SWITCHER_ENABLED,
+      t,
+      user,
+      authReady,
+      isAdmin,
+      adminRole,
+      assignedModules,
+      adminInactive,
+      signInAdmin,
+      signInWithEmail,
+      sendPasswordReset,
+      signOutUser,
+      masterData,
+      masterRepo,
+      settings,
+      destinations,
+      packageCategories,
+      packages,
+      adventureActivities,
+      itineraries,
+      blogPosts,
+      galleryItems,
+      approvedReviews,
+      faqs,
+      teamMembers,
+      contentLoading,
+      usingLiveDatabase,
+      refreshPublicContent,
+      seedBaselineContentToFirestore,
+    }),
+    [
+      currency,
+      language,
+      setLanguage,
+      t,
+      user,
+      authReady,
+      isAdmin,
+      adminRole,
+      assignedModules,
+      adminInactive,
+      signInAdmin,
+      signInWithEmail,
+      sendPasswordReset,
+      signOutUser,
+      masterData,
+      masterRepo,
+      settings,
+      destinations,
+      packageCategories,
+      packages,
+      adventureActivities,
+      itineraries,
+      blogPosts,
+      galleryItems,
+      approvedReviews,
+      faqs,
+      teamMembers,
+      contentLoading,
+      usingLiveDatabase,
+      refreshPublicContent,
+      seedBaselineContentToFirestore,
+    ],
   );
+
+  return <AppContext.Provider value={contextValue}>{children}</AppContext.Provider>;
 }
 
 export function useApp() {

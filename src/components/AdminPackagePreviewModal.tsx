@@ -1,13 +1,14 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ExternalLink, Pencil, X } from 'lucide-react';
-import { Timestamp } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { formatIndicativePrice } from '../lib/currency';
 import { getPackageCategoryName } from '../data/packageCategories';
 import { normalizePackageStatus } from '../lib/packageHelpers';
+import { getPackagePath } from '../lib/masterDataRepository';
 import { isSafeHttpOrRelativeUrl } from '../lib/firestoreValidation';
 import { PackageCategoryRecord, TravelPackage } from '../types';
+import { formatAdminDate } from './admin/AdminSharedPrimitives';
 import { SafeImage } from './SafeImage';
 
 interface AdminPackagePreviewModalProps {
@@ -18,13 +19,7 @@ interface AdminPackagePreviewModalProps {
 }
 
 function formatDateValue(val: unknown): string {
-  if (!val) return '—';
-  if (val instanceof Timestamp) return val.toDate().toLocaleString();
-  if (typeof val === 'object' && val !== null && typeof (val as { toDate?: () => Date }).toDate === 'function') {
-    return (val as { toDate: () => Date }).toDate().toLocaleString();
-  }
-  if (typeof val === 'string') return val;
-  return '—';
+  return formatAdminDate(val, true);
 }
 
 export function AdminPackagePreviewModal({
@@ -36,8 +31,7 @@ export function AdminPackagePreviewModal({
   const { t } = useApp();
   const status = normalizePackageStatus(pkg);
   const categoryName = getPackageCategoryName(pkg.tourCategory, packageCategories);
-  const liveRoute =
-    pkg.category === 'trekking' ? `/trekking/${pkg.slug}` : `/tour-packages/${pkg.slug}`;
+  const liveRoute = getPackagePath(pkg);
 
   return (
     <div
@@ -123,7 +117,11 @@ export function AdminPackagePreviewModal({
               <div>
                 <p className="text-[#5A625D]">Base Price</p>
                 <p className="font-semibold text-[#1A3C2F] tabular-nums">
-                  {formatIndicativePrice(pkg.indicativePriceNpr, pkg.priceCurrency || 'NPR')}
+                  {formatIndicativePrice(
+                    pkg.indicativePriceNpr,
+                    pkg.priceCurrency || 'NPR',
+                    pkg.priceCurrency || 'NPR',
+                  )}
                   {pkg.priceVerified ? ' (Verified)' : ' (Unverified)'}
                 </p>
               </div>

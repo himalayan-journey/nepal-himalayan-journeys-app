@@ -1,11 +1,21 @@
 import React, { useMemo, useState } from 'react';
 import { doc, serverTimestamp, updateDoc } from 'firebase/firestore';
-import { ArrowRight, Pencil, Search, X } from 'lucide-react';
+import { ArrowRight, Pencil, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { logAdminActivity } from '../lib/adminRbac';
 import { db } from '../lib/firebase';
 import { sanitizeString } from '../lib/firestoreValidation';
+import { formatPackageDuration } from '../lib/masterDataRepository';
+import { statusToFlags } from '../lib/packageHelpers';
 import { DifficultyLevel, ItineraryTemplate, TravelPackage } from '../types';
+import {
+  AdminEmptyState,
+  AdminFilterBar,
+  AdminPagination,
+  AdminSectionHeader,
+  AdminStatCard,
+  useAdminPagination,
+} from './admin/AdminSharedPrimitives';
 
 interface AdminTrekkingTabProps {
   packages: TravelPackage[];
@@ -65,12 +75,15 @@ export function AdminTrekkingTab({
       if (regionFilter !== 'all' && reg !== regionFilter) return false;
       if (difficultyFilter !== 'all' && p.difficulty !== difficultyFilter) return false;
       if (q) {
-        const hay = `${p.title} ${reg} ${(p.requiredPermits || []).join(' ')}`.toLowerCase();
+        const hay = `${p.title} ${p.packageCode ?? ''} ${reg} ${(p.requiredPermits || []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
   }, [treks, search, regionFilter, difficultyFilter]);
+
+  const pagination = useAdminPagination(filtered, 10);
+  const hasFilters = search.trim() !== '' || regionFilter !== 'all' || difficultyFilter !== 'all';
 
   const maxPeak = useMemo(
     () => treks.reduce((acc, p) => Math.max(acc, p.maxAltitudeM || 0), 0),
@@ -105,6 +118,15 @@ export function AdminTrekkingTab({
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editing) return;
+    const rawDays = Number(form.durationDays);
+    if (!Number.isFinite(rawDays) || rawDays < 1 || rawDays > 60) {
+      return onError('Duration must be between 1 and 60 days.');
+    }
+    const rawAlt = form.maxAltitudeM.trim() === '' ? 0 : Number(form.maxAltitudeM);
+    if (!Number.isFinite(rawAlt) || rawAlt < 0 || rawAlt > 9000) {
+      return onError('Maximum altitude must be between 0 and 9,000 meters.');
+    }
+
     setBusy(true);
     try {
       const permits = form.requiredPermits
@@ -113,17 +135,20 @@ export function AdminTrekkingTab({
         .filter(Boolean)
         .slice(0, 15);
 
+      const safeDays = Math.round(rawDays);
+
       await updateDoc(doc(db, 'packages', editing.id), {
         difficulty: form.difficulty,
-        maxAltitudeM: form.maxAltitudeM ? Number(form.maxAltitudeM) : 0,
+        maxAltitudeM: Math.round(rawAlt),
         walkingHoursPerDay: sanitizeString(form.walkingHoursPerDay, 100),
-        durationDays: Math.max(1, Math.min(60, Number(form.durationDays) || 1)),
+        durationDays: safeDays,
+        durationNights: Math.max(0, safeDays - 1),
         startPoint: sanitizeString(form.startPoint, 160),
         endPoint: sanitizeString(form.endPoint, 160),
         requiredPermits: permits,
         bestSeason: sanitizeString(form.bestSeason, 100),
         altitudeAwareness: sanitizeString(form.altitudeAwareness, 1200),
-        published: form.published,
+        ...statusToFlags(form.published ? 'published' : 'draft'),
         updatedAt: serverTimestamp(),
       });
 
@@ -150,130 +175,173 @@ export function AdminTrekkingTab({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="font-display text-2xl text-[#1A3C2F]">{t('admin.trekkingCms.title')}</h2>
-          <p className="text-sm text-[#5A625D]">{t('admin.trekkingCms.subtitle')}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={onOpenItineraries}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#1C201E]/20 bg-white hover:bg-[#F5F2EC] cursor-pointer"
-          >
-            {t('admin.trekkingCms.viewItinerary')}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenPackages}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] cursor-pointer"
-          >
-            <span>{t('admin.trekkingCms.openFullEditor')}</span>
-            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <AdminSectionHeader
+        title={t('admin.trekkingCms.title')}
+        subtitle={t('admin.trekkingCms.subtitle')}
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={onOpenItineraries}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-[#1C201E]/20 bg-white hover:bg-[#F5F2EC] cursor-pointer"
+            >
+              {t('admin.trekkingCms.viewItinerary')}
+            </button>
+            <button
+              type="button"
+              onClick={onOpenPackages}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] cursor-pointer"
+            >
+              <span>{t('admin.trekkingCms.openFullEditor')}</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-4">
-          <p className="text-xs text-[#5A625D]">{t('admin.trekkingCms.statsRoutes')}</p>
-          <p className="font-display text-2xl text-[#1A3C2F] tabular-nums mt-1">{treks.length}</p>
-        </div>
-        <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-4">
-          <p className="text-xs text-[#5A625D]">{t('admin.trekkingCms.statsMaxAlt')}</p>
-          <p className="font-display text-2xl text-[#1E4D6B] tabular-nums mt-1">
-            {maxPeak > 0 ? `${maxPeak.toLocaleString()} m` : '—'}
-          </p>
-        </div>
-        <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-4">
-          <p className="text-xs text-[#5A625D]">{t('admin.trekkingCms.statsPermits')}</p>
-          <p className="font-display text-2xl text-[#1A3C2F] tabular-nums mt-1">{withPermits}</p>
-        </div>
-        <div className="bg-[#F5F2EC] border border-[#1C201E]/10 p-4">
-          <p className="text-xs text-[#5A625D]">{t('admin.trekkingCms.statsItineraries')}</p>
-          <p className="font-display text-2xl text-[#1A3C2F] tabular-nums mt-1">{withItinerary}</p>
-        </div>
+        <AdminStatCard label={t('admin.trekkingCms.statsRoutes')} value={treks.length} accentClass="text-[#1A3C2F]" />
+        <AdminStatCard
+          label={t('admin.trekkingCms.statsMaxAlt')}
+          value={maxPeak > 0 ? `${maxPeak.toLocaleString()} m` : '—'}
+          accentClass="text-[#1E4D6B]"
+        />
+        <AdminStatCard label={t('admin.trekkingCms.statsPermits')} value={withPermits} accentClass="text-[#1A3C2F]" />
+        <AdminStatCard label={t('admin.trekkingCms.statsItineraries')} value={withItinerary} accentClass="text-[#1A3C2F]" />
       </div>
 
       {/* Filters */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#5A625D] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('admin.trekkingCms.searchPlaceholder')}
-            className="w-full border border-[#1C201E]/20 bg-white pl-9 pr-3 py-2 text-sm"
-          />
-        </div>
-        <select value={regionFilter} onChange={(e) => setRegionFilter(e.target.value)} className="border border-[#1C201E]/20 bg-white px-3 py-2 text-sm">
+      <AdminFilterBar
+        searchValue={search}
+        onSearchChange={(val) => {
+          setSearch(val);
+          pagination.resetPage();
+        }}
+        searchPlaceholder={t('admin.trekkingCms.searchPlaceholder')}
+        hasActiveFilters={hasFilters}
+        onReset={() => {
+          setSearch('');
+          setRegionFilter('all');
+          setDifficultyFilter('all');
+          pagination.resetPage();
+        }}
+      >
+        <select
+          value={regionFilter}
+          onChange={(e) => {
+            setRegionFilter(e.target.value);
+            pagination.resetPage();
+          }}
+          className="border border-[#1C201E]/20 bg-white px-3 py-2 text-sm"
+        >
           <option value="all">{t('admin.trekkingCms.allRegions')}</option>
           {regions.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
-        <select value={difficultyFilter} onChange={(e) => setDifficultyFilter(e.target.value)} className="border border-[#1C201E]/20 bg-white px-3 py-2 text-sm">
+        <select
+          value={difficultyFilter}
+          onChange={(e) => {
+            setDifficultyFilter(e.target.value);
+            pagination.resetPage();
+          }}
+          className="border border-[#1C201E]/20 bg-white px-3 py-2 text-sm"
+        >
           <option value="all">{t('admin.trekkingCms.allDifficulties')}</option>
           {DIFFICULTIES.map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
-      </div>
+      </AdminFilterBar>
 
       {/* Table */}
       {filtered.length === 0 ? (
-        <p className="text-sm text-[#5A625D] bg-[#F5F2EC] p-8 border border-[#1C201E]/10">
-          {t('admin.trekkingCms.noResults')}
-        </p>
+        <AdminEmptyState
+          title={t('admin.trekkingCms.noResults')}
+          action={
+            hasFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setRegionFilter('all');
+                  setDifficultyFilter('all');
+                  pagination.resetPage();
+                }}
+                className="px-4 py-2 text-xs font-medium bg-[#1A3C2F] text-white cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
-        <div className="bg-white border border-[#1C201E]/10 overflow-x-auto">
-          <table className="w-full text-sm text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#1C201E]/12 bg-[#F5F2EC]/60 text-xs text-[#5A625D]">
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colRoute')}</th>
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colRegion')}</th>
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colDifficulty')}</th>
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colMaxAlt')}</th>
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colPermits')}</th>
-                <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colItinerary')}</th>
-                <th className="py-3 px-4 font-medium text-right">{t('admin.trekkingCms.colActions')}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#1C201E]/8">
-              {filtered.map((pkg) => {
-                const days = getLinkedItinerary(pkg);
-                return (
-                  <tr key={pkg.id} className="hover:bg-[#F5F2EC]/40">
-                    <td className="py-3 px-4">
-                      <p className="font-medium text-[#1C201E]">{pkg.title}</p>
-                      <p className="text-xs text-[#5A625D] tabular-nums">{t('admin.trekkingCms.daysCount', { count: pkg.durationDays })}</p>
-                    </td>
-                    <td className="py-3 px-4 text-xs text-[#5A625D]">{pkg.trekkingRegionGroup || pkg.region}</td>
-                    <td className="py-3 px-4 text-xs font-medium text-[#1E4D6B]">{pkg.difficulty}</td>
-                    <td className="py-3 px-4 text-xs tabular-nums text-[#1C201E]">
-                      {pkg.maxAltitudeM ? `${pkg.maxAltitudeM.toLocaleString()} m` : '—'}
-                    </td>
-                    <td className="py-3 px-4 text-xs text-[#5A625D] max-w-[14rem] truncate">
-                      {pkg.requiredPermits && pkg.requiredPermits.length > 0
-                        ? pkg.requiredPermits.join(', ')
-                        : t('admin.trekkingCms.noPermits')}
-                    </td>
-                    <td className="py-3 px-4 text-xs text-[#5A625D] tabular-nums">
-                      {days > 0 ? t('admin.trekkingCms.daysCount', { count: days }) : t('admin.trekkingCms.noItinerary')}
-                    </td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => openEdit(pkg)}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4D6B] hover:text-[#1A3C2F] cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
-                        {t('admin.trekkingCms.editQuick')}
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+        <div className="space-y-3">
+          <div className="bg-white border border-[#1C201E]/10 overflow-x-auto">
+            <table className="w-full text-sm text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#1C201E]/12 bg-[#F5F2EC]/60 text-xs text-[#5A625D]">
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colRoute')}</th>
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colRegion')}</th>
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colDifficulty')}</th>
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colMaxAlt')}</th>
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colPermits')}</th>
+                  <th className="py-3 px-4 font-medium">{t('admin.trekkingCms.colItinerary')}</th>
+                  <th className="py-3 px-4 font-medium text-right">{t('admin.trekkingCms.colActions')}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#1C201E]/8">
+                {pagination.pagedItems.map((pkg) => {
+                  const days = getLinkedItinerary(pkg);
+                  return (
+                    <tr key={pkg.id} className="hover:bg-[#F5F2EC]/40">
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-[#1C201E]">{pkg.title}</p>
+                        <p className="text-xs text-[#5A625D] tabular-nums">
+                          {formatPackageDuration(pkg)}
+                          {pkg.packageCode && (
+                            <span className="ml-1.5 font-mono text-[10px] text-[#1E4D6B]">
+                              · {pkg.packageCode}
+                            </span>
+                          )}
+                        </p>
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#5A625D]">{pkg.trekkingRegionGroup || pkg.region}</td>
+                      <td className="py-3 px-4 text-xs font-medium text-[#1E4D6B]">{pkg.difficulty}</td>
+                      <td className="py-3 px-4 text-xs tabular-nums text-[#1C201E]">
+                        {pkg.maxAltitudeM ? `${pkg.maxAltitudeM.toLocaleString()} m` : '—'}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#5A625D] max-w-[14rem] truncate">
+                        {pkg.requiredPermits && pkg.requiredPermits.length > 0
+                          ? pkg.requiredPermits.join(', ')
+                          : t('admin.trekkingCms.noPermits')}
+                      </td>
+                      <td className="py-3 px-4 text-xs text-[#5A625D] tabular-nums">
+                        {days > 0 ? t('admin.trekkingCms.daysCount', { count: days }) : t('admin.trekkingCms.noItinerary')}
+                      </td>
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openEdit(pkg)}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4D6B] hover:text-[#1A3C2F] cursor-pointer"
+                        >
+                          <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                          {t('admin.trekkingCms.editQuick')}
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <AdminPagination
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            from={pagination.from}
+            to={pagination.to}
+            totalItems={pagination.totalItems}
+            pageSize={pagination.pageSize}
+            onPageChange={pagination.setPage}
+            onPageSizeChange={pagination.setPageSize}
+          />
         </div>
       )}
 

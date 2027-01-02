@@ -78,12 +78,12 @@ const rawDatabaseId = resolveValidValue(
 const customDatabaseId = rawDatabaseId !== '(default)' ? rawDatabaseId : undefined;
 
 const app = getApps().length > 0 ? getApp() : initializeApp(resolvedFirebaseConfig);
-console.log('[Firebase Init]', {
-  projectId: app.options.projectId,
-  apiKeyPrefix: app.options.apiKey?.slice(0, 10),
-  apiKeyLength: app.options.apiKey?.length,
-  authDomain: app.options.authDomain,
-});
+if (import.meta.env.DEV) {
+  console.log('[Firebase Init]', {
+    projectId: app.options.projectId,
+    authDomain: app.options.authDomain,
+  });
+}
 
 function createFirestoreClient(): Firestore {
   try {

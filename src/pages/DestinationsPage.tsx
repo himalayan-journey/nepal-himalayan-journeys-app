@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Search } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ALL_DESTINATION_ACTIVITIES, REGION_GROUPS } from '../data/destinationsDirectory';
 import { usePageSeo } from '../lib/seo';
-import { SafeImage } from '../components/SafeImage';
-import { RouteMap } from '../components/RouteMap';
+import { LazyRouteMap } from '../components/LazyRouteMap';
+import { DestinationCard, EmptyState, LoadingState, PageHeader } from '../components/ui/PublicUi';
 import { DestinationCategory } from '../types';
 
 const TYPE_KEYS: ('all' | DestinationCategory)[] = [
@@ -18,7 +18,7 @@ const TYPE_KEYS: ('all' | DestinationCategory)[] = [
 ];
 
 export function DestinationsPage() {
-  const { destinations, settings, t } = useApp();
+  const { destinations, settings, contentLoading, t } = useApp();
   const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [regionFilter, setRegionFilter] = useState<string>(searchParams.get('region') || 'all');
@@ -37,6 +37,8 @@ export function DestinationsPage() {
     title: t('meta.destinations.title'),
     description: t('meta.destinations.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   const activeDestinations = useMemo(
@@ -84,16 +86,20 @@ export function DestinationsPage() {
     return Array.from(map.entries());
   }, [filtered, t]);
 
-  const mapPoints = filtered
-    .filter((d) => typeof d.lat === 'number' && typeof d.lng === 'number')
-    .slice(0, 35)
-    .map((d) => ({
-      name: d.name,
-      lat: d.lat as number,
-      lng: d.lng as number,
-      elevationM: d.elevationM ?? 1400,
-      note: `${d.regionGroup ?? d.region}${d.durationLabel ? ` · ${d.durationLabel}` : ''}`,
-    }));
+  const mapPoints = useMemo(
+    () =>
+      filtered
+        .filter((d) => typeof d.lat === 'number' && typeof d.lng === 'number')
+        .slice(0, 35)
+        .map((d) => ({
+          name: d.name,
+          lat: d.lat as number,
+          lng: d.lng as number,
+          elevationM: d.elevationM ?? 1400,
+          note: `${d.regionGroup ?? d.region}${d.durationLabel ? ` · ${d.durationLabel}` : ''}`,
+        })),
+    [filtered],
+  );
 
   const clearFilters = () => {
     setSearch('');
@@ -105,13 +111,11 @@ export function DestinationsPage() {
 
   return (
     <main className="max-w-7xl mx-auto px-6 sm:px-8 py-14 space-y-12">
-      <div className="max-w-3xl">
-        <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('destinations.eyebrow')}</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-          {t('destinations.title')}
-        </h1>
-        <p className="text-base text-[#5A625D] leading-relaxed">{t('destinations.subtitle')}</p>
-      </div>
+      <PageHeader
+        eyebrow={t('destinations.eyebrow')}
+        title={t('destinations.title')}
+        description={t('destinations.subtitle')}
+      />
 
       {/* Multi-Criteria Search & Filter Bar */}
       <section className="bg-[#F5F2EC] border border-[#1C201E]/10 p-5 sm:p-6 space-y-4">
@@ -176,8 +180,9 @@ export function DestinationsPage() {
               <button
                 key={val}
                 type="button"
+                aria-pressed={typeFilter === val}
                 onClick={() => setTypeFilter(val)}
-                className={`px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                className={`min-h-[36px] px-3 py-1.5 text-xs font-medium cursor-pointer transition-colors ${
                   typeFilter === val
                     ? 'bg-[#1A3C2F] text-white'
                     : 'text-[#5A625D] hover:text-[#1C201E] hover:bg-white'
@@ -204,7 +209,9 @@ export function DestinationsPage() {
       </section>
 
       {/* Grouped Directory Listing */}
-      {grouped.length > 0 ? (
+      {contentLoading && activeDestinations.length === 0 ? (
+        <LoadingState label={t('common.loading')} />
+      ) : grouped.length > 0 ? (
         <div className="space-y-14">
           {grouped.map(([groupName, items]) => (
             <section key={groupName} className="space-y-6">
@@ -216,68 +223,41 @@ export function DestinationsPage() {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-7">
                 {items.map((dest) => (
-                  <article
+                  <DestinationCard
                     key={dest.id}
-                    className="group bg-white border border-[#1C201E]/10 hover:border-[#1A3C2F]/35 transition-colors flex flex-col"
-                  >
-                    <Link to={`/destinations/${dest.slug}`} className="aspect-[4/3] overflow-hidden bg-[#EAE4D9]">
-                      <SafeImage
-                        src={dest.imageUrl}
-                        alt={dest.name}
-                        fallbackLabel={dest.name}
-                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-                      />
-                    </Link>
-                    <div className="p-6 flex flex-col flex-1">
-                      <p className="text-xs text-[#5A625D] mb-1.5 tabular-nums">
-                        {dest.elevationM !== undefined
-                          ? t('common.elevationMeters', { value: dest.elevationM.toLocaleString() })
-                          : dest.region}
-                        {dest.durationLabel ? ` · ${dest.durationLabel}` : ''}
-                      </p>
-                      <h3 className="font-display text-xl text-[#1C201E] group-hover:text-[#1A3C2F] mb-2">
-                        <Link to={`/destinations/${dest.slug}`}>{dest.name}</Link>
-                      </h3>
-                      <p className="text-sm text-[#5A625D] leading-relaxed line-clamp-2 mb-3 flex-1">
-                        {dest.summary}
-                      </p>
-                      {dest.popularActivities && dest.popularActivities.length > 0 && (
-                        <p className="text-xs text-[#1E4D6B] mb-4 line-clamp-1">
-                          {dest.popularActivities.join(' · ')}
-                        </p>
-                      )}
-                      <Link
-                        to={`/destinations/${dest.slug}`}
-                        className="mt-auto inline-flex items-center gap-1.5 text-sm font-medium text-[#1A3C2F] hover:text-[#1E4D6B] pt-3 border-t border-[#1C201E]/8"
-                      >
-                        <span>{t('common.exploreDestination')}</span>
-                        <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </article>
+                    dest={dest}
+                    exploreLabel={t('common.exploreDestination')}
+                    elevationLabel={
+                      dest.elevationM !== undefined
+                        ? t('common.elevationMeters', { value: dest.elevationM.toLocaleString() })
+                        : dest.region
+                    }
+                  />
                 ))}
               </div>
             </section>
           ))}
         </div>
       ) : (
-        <div className="bg-[#F5F2EC] p-12 text-center space-y-3">
-          <h2 className="font-display text-2xl text-[#1A3C2F]">{t('destinations.emptyTitle')}</h2>
-          <p className="text-sm text-[#5A625D]">{t('destinations.emptyBody')}</p>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="mt-2 px-5 py-2.5 text-sm font-medium bg-[#1A3C2F] text-white cursor-pointer"
-          >
-            {t('destinations.resetFilters')}
-          </button>
-        </div>
+        <EmptyState
+          title={t('destinations.emptyTitle')}
+          description={t('destinations.emptyBody')}
+          action={
+            <button
+              type="button"
+              onClick={clearFilters}
+              className="nhj-btn-primary text-sm"
+            >
+              {t('destinations.resetFilters')}
+            </button>
+          }
+        />
       )}
 
       {mapPoints.length > 0 && (
         <section className="pt-8 space-y-4">
           <h2 className="font-display text-2xl text-[#1A3C2F]">{t('destinations.mapHeading')}</h2>
-          <RouteMap points={mapPoints} heightClass="h-[420px]" />
+          <LazyRouteMap points={mapPoints} heightClass="h-[420px]" />
         </section>
       )}
     </main>

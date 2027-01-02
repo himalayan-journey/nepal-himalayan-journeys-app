@@ -51,6 +51,7 @@ service cloud.firestore {
 
     function hasAssignedModule(mod) {
       return hasActiveAdminDoc() &&
+        myAdminDoc().role == 'staff' &&
         ('assignedModules' in myAdminDoc()) &&
         (myAdminDoc().assignedModules is list) &&
         (mod in myAdminDoc().assignedModules);
@@ -143,6 +144,32 @@ service cloud.firestore {
         data[key].size() <= maxSize &&
         (data[key].size() == 0 || data[key][0] is string)
       );
+    }
+
+    function isValidCurrency(c) {
+      return c in ['NPR', 'USD', 'EUR', 'GBP', 'INR'];
+    }
+
+    function isOptionalCurrency(data, key) {
+      return !(key in data) || isValidCurrency(data[key]);
+    }
+
+    function isOptionalNumberRange(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is number && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isRequiredString(data, key, minLen, maxLen) {
+      return data[key] is string && data[key].size() >= minLen && data[key].size() <= maxLen;
+    }
+
+    function isRequiredNumberRange(data, key, minVal, maxVal) {
+      return data[key] is number && data[key] >= minVal && data[key] <= maxVal;
+    }
+
+    function hasCanonicalPackageRefs(data) {
+      return isOptionalString(data, 'packageId', 128) &&
+        isOptionalString(data, 'packageCode', 40) &&
+        isOptionalString(data, 'packageSlug', 120);
     }
 
     // Validation Blueprints
@@ -249,6 +276,116 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
+    function isValidPackageCore(data) {
+      return data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9-]+$') &&
+        isOptionalString(data, 'packageCode', 40) &&
+        isRequiredString(data, 'title', 3, 150) &&
+        data.category in ['tour', 'trekking', 'adventure', 'wildlife', 'pilgrimage', 'international'] &&
+        isOptionalString(data, 'tourCategory', 100) &&
+        isOptionalString(data, 'subcategory', 100) &&
+        isOptionalString(data, 'packageType', 80) &&
+        isOptionalString(data, 'trekkingRegionGroup', 80) &&
+        isOptionalString(data, 'country', 80) &&
+        isOptionalString(data, 'province', 100) &&
+        isOptionalString(data, 'district', 100) &&
+        isOptionalString(data, 'destinationSlug', 100) &&
+        data.region is string && data.region.size() <= 100 &&
+        isOptionalString(data, 'shortDescription', 400) &&
+        isOptionalString(data, 'overview', 4000) &&
+        isValidStringList(data, 'highlights', 25) &&
+        isValidStringList(data, 'specialExperiences', 20) &&
+        isValidStringList(data, 'culturalActivities', 20) &&
+        isValidStringList(data, 'adventureActivities', 20) &&
+        isRequiredNumberRange(data, 'durationDays', 1, 120) &&
+        isOptionalNumber(data, 'durationNights') &&
+        data.difficulty in ['Easy', 'Moderate', 'Challenging', 'Strenuous', 'Not Applicable'];
+    }
+
+    function isValidPackageLogistics(data) {
+      return isOptionalString(data, 'fitnessLevel', 120) &&
+        isOptionalString(data, 'ageRestrictions', 200) &&
+        isValidStringList(data, 'requiredDocuments', 20) &&
+        isOptionalNumber(data, 'maxAltitudeM') &&
+        isOptionalString(data, 'walkingHoursPerDay', 100) &&
+        isOptionalNumber(data, 'totalDistanceKm') &&
+        isOptionalBool(data, 'distanceVerified') &&
+        isOptionalString(data, 'startPoint', 160) &&
+        isOptionalString(data, 'endPoint', 160) &&
+        isValidStringList(data, 'requiredPermits', 20) &&
+        isOptionalString(data, 'entranceFees', 400) &&
+        isOptionalString(data, 'guideInfo', 600) &&
+        isOptionalString(data, 'porterInfo', 600) &&
+        isOptionalString(data, 'guidePorterInfo', 1000) &&
+        isOptionalString(data, 'weatherInfo', 1000) &&
+        isOptionalString(data, 'physicalPreparation', 1000) &&
+        isValidStringList(data, 'packingList', 35) &&
+        isOptionalString(data, 'safetyInfo', 1200) &&
+        isOptionalString(data, 'altitudeAwareness', 1200) &&
+        isOptionalString(data, 'insuranceRequirements', 1000) &&
+        isOptionalString(data, 'groupSize', 60) &&
+        isOptionalNumber(data, 'minGroupSize') &&
+        isOptionalNumber(data, 'maxGroupSize') &&
+        isValidStringList(data, 'suitableTravelers', 15) &&
+        (!('tourType' in data) || data.tourType in ['group', 'private', 'both']) &&
+        isOptionalString(data, 'departureType', 80) &&
+        isOptionalString(data, 'bestSeason', 100) &&
+        isValidStringList(data, 'availableMonths', 12) &&
+        isValidStringList(data, 'departureDates', 30);
+    }
+
+    function isValidPackagePricing(data) {
+      return isRequiredNumberRange(data, 'indicativePriceNpr', 0, 50000000) &&
+        isOptionalCurrency(data, 'priceCurrency') &&
+        isOptionalBool(data, 'priceVerified') &&
+        isOptionalString(data, 'priceNote', 200) &&
+        isOptionalNumber(data, 'childPrice') &&
+        isOptionalNumber(data, 'singleSupplement') &&
+        isOptionalNumber(data, 'discountPercent') &&
+        isOptionalString(data, 'discountNote', 200) &&
+        isOptionalNumber(data, 'advancePaymentPercent') &&
+        isOptionalString(data, 'advancePaymentNote', 200) &&
+        isBoundedList(data, 'seasonalPricing', 12) &&
+        (!('availabilityStatus' in data) || data.availabilityStatus in ['open', 'limited', 'on_request', 'sold_out']) &&
+        isOptionalBool(data, 'availabilityVerified') &&
+        isOptionalString(data, 'bookingDeadline', 120) &&
+        isOptionalString(data, 'transportation', 300) &&
+        isOptionalString(data, 'accommodation', 300) &&
+        isOptionalString(data, 'meals', 300) &&
+        isValidStringList(data, 'activities', 25) &&
+        isValidStringList(data, 'optionalActivities', 25) &&
+        isBoundedList(data, 'addOnServices', 25) &&
+        isValidStringList(data, 'additionalPackages', 15) &&
+        isValidStringList(data, 'upgradeOptions', 20);
+    }
+
+    function isValidPackageMeta(data) {
+      return isValidStringList(data, 'inclusions', 35) &&
+        isValidStringList(data, 'exclusions', 35) &&
+        isOptionalString(data, 'bookingConditions', 1500) &&
+        isOptionalString(data, 'cancellationPolicy', 1500) &&
+        isOptionalString(data, 'refundPolicy', 1500) &&
+        isBoundedList(data, 'itinerary', 120) &&
+        isBoundedList(data, 'routePoints', 35) &&
+        isOptionalString(data, 'mapLocation', 240) &&
+        isOptionalString(data, 'imageUrl', 500) &&
+        isValidStringList(data, 'galleryImages', 20) &&
+        isOptionalString(data, 'videoUrl', 500) &&
+        isOptionalString(data, 'brochurePdfUrl', 500) &&
+        isValidStringList(data, 'relatedDestinationSlugs', 20) &&
+        isBoundedList(data, 'faqs', 20) &&
+        isOptionalString(data, 'seoTitle', 160) &&
+        isOptionalString(data, 'seoDescription', 320) &&
+        isOptionalString(data, 'seoKeywords', 320) &&
+        (!('status' in data) || data.status in ['draft', 'published', 'paused', 'archived']) &&
+        isOptionalBool(data, 'featured') &&
+        data.published is bool &&
+        isOptionalBool(data, 'archived') &&
+        isOptionalString(data, 'createdBy', 160) &&
+        isOptionalString(data, 'updatedBy', 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     function isValidPackage(data) {
       return data.keys().hasAll([
           'slug', 'title', 'category', 'region', 'durationDays',
@@ -277,104 +414,10 @@ service cloud.firestore {
           'status', 'featured', 'published', 'archived', 'createdBy', 'updatedBy',
           'createdAt', 'updatedAt'
         ]) &&
-        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 && data.slug.matches('^[a-z0-9-]+$') &&
-        isOptionalString(data, 'packageCode', 40) &&
-        data.title is string && data.title.size() >= 3 && data.title.size() <= 150 &&
-        data.category in ['tour', 'trekking', 'adventure', 'wildlife', 'pilgrimage', 'international'] &&
-        isOptionalString(data, 'tourCategory', 100) &&
-        isOptionalString(data, 'subcategory', 100) &&
-        isOptionalString(data, 'packageType', 80) &&
-        isOptionalString(data, 'trekkingRegionGroup', 80) &&
-        isOptionalString(data, 'country', 80) &&
-        isOptionalString(data, 'province', 100) &&
-        isOptionalString(data, 'district', 100) &&
-        isOptionalString(data, 'destinationSlug', 100) &&
-        data.region is string && data.region.size() <= 100 &&
-        isOptionalString(data, 'shortDescription', 400) &&
-        isOptionalString(data, 'overview', 4000) &&
-        isValidStringList(data, 'highlights', 25) &&
-        isValidStringList(data, 'specialExperiences', 20) &&
-        isValidStringList(data, 'culturalActivities', 20) &&
-        isValidStringList(data, 'adventureActivities', 20) &&
-        data.durationDays is number && data.durationDays >= 1 && data.durationDays <= 120 &&
-        isOptionalNumber(data, 'durationNights') &&
-        data.difficulty in ['Easy', 'Moderate', 'Challenging', 'Strenuous', 'Not Applicable'] &&
-        isOptionalString(data, 'fitnessLevel', 120) &&
-        isOptionalString(data, 'ageRestrictions', 200) &&
-        isValidStringList(data, 'requiredDocuments', 20) &&
-        isOptionalNumber(data, 'maxAltitudeM') &&
-        isOptionalString(data, 'walkingHoursPerDay', 100) &&
-        isOptionalNumber(data, 'totalDistanceKm') &&
-        isOptionalBool(data, 'distanceVerified') &&
-        isOptionalString(data, 'startPoint', 160) &&
-        isOptionalString(data, 'endPoint', 160) &&
-        isValidStringList(data, 'requiredPermits', 20) &&
-        isOptionalString(data, 'entranceFees', 400) &&
-        isOptionalString(data, 'guideInfo', 600) &&
-        isOptionalString(data, 'porterInfo', 600) &&
-        isOptionalString(data, 'guidePorterInfo', 1000) &&
-        isOptionalString(data, 'weatherInfo', 1000) &&
-        isOptionalString(data, 'physicalPreparation', 1000) &&
-        isValidStringList(data, 'packingList', 35) &&
-        isOptionalString(data, 'safetyInfo', 1200) &&
-        isOptionalString(data, 'altitudeAwareness', 1200) &&
-        isOptionalString(data, 'insuranceRequirements', 1000) &&
-        isOptionalString(data, 'groupSize', 60) &&
-        isOptionalNumber(data, 'minGroupSize') &&
-        isOptionalNumber(data, 'maxGroupSize') &&
-        isValidStringList(data, 'suitableTravelers', 15) &&
-        (!('tourType' in data) || data.tourType in ['group', 'private', 'both']) &&
-        isOptionalString(data, 'departureType', 80) &&
-        isOptionalString(data, 'bestSeason', 100) &&
-        isValidStringList(data, 'availableMonths', 12) &&
-        isValidStringList(data, 'departureDates', 30) &&
-        data.indicativePriceNpr is number && data.indicativePriceNpr >= 0 && data.indicativePriceNpr <= 50000000 &&
-        (!('priceCurrency' in data) || data.priceCurrency in ['NPR', 'USD', 'EUR', 'GBP', 'INR']) &&
-        isOptionalBool(data, 'priceVerified') &&
-        isOptionalString(data, 'priceNote', 200) &&
-        isOptionalNumber(data, 'childPrice') &&
-        isOptionalNumber(data, 'singleSupplement') &&
-        isOptionalNumber(data, 'discountPercent') &&
-        isOptionalString(data, 'discountNote', 200) &&
-        isOptionalNumber(data, 'advancePaymentPercent') &&
-        isOptionalString(data, 'advancePaymentNote', 200) &&
-        isBoundedList(data, 'seasonalPricing', 12) &&
-        (!('availabilityStatus' in data) || data.availabilityStatus in ['open', 'limited', 'on_request', 'sold_out']) &&
-        isOptionalBool(data, 'availabilityVerified') &&
-        isOptionalString(data, 'bookingDeadline', 120) &&
-        isOptionalString(data, 'transportation', 300) &&
-        isOptionalString(data, 'accommodation', 300) &&
-        isOptionalString(data, 'meals', 300) &&
-        isValidStringList(data, 'activities', 25) &&
-        isValidStringList(data, 'optionalActivities', 25) &&
-        isBoundedList(data, 'addOnServices', 25) &&
-        isValidStringList(data, 'additionalPackages', 15) &&
-        isValidStringList(data, 'upgradeOptions', 20) &&
-        isValidStringList(data, 'inclusions', 35) &&
-        isValidStringList(data, 'exclusions', 35) &&
-        isOptionalString(data, 'bookingConditions', 1500) &&
-        isOptionalString(data, 'cancellationPolicy', 1500) &&
-        isOptionalString(data, 'refundPolicy', 1500) &&
-        isBoundedList(data, 'itinerary', 120) &&
-        isBoundedList(data, 'routePoints', 35) &&
-        isOptionalString(data, 'mapLocation', 240) &&
-        isOptionalString(data, 'imageUrl', 500) &&
-        isValidStringList(data, 'galleryImages', 20) &&
-        isOptionalString(data, 'videoUrl', 500) &&
-        isOptionalString(data, 'brochurePdfUrl', 500) &&
-        isValidStringList(data, 'relatedDestinationSlugs', 20) &&
-        isBoundedList(data, 'faqs', 20) &&
-        isOptionalString(data, 'seoTitle', 160) &&
-        isOptionalString(data, 'seoDescription', 320) &&
-        isOptionalString(data, 'seoKeywords', 320) &&
-        (!('status' in data) || data.status in ['draft', 'published', 'paused', 'archived']) &&
-        isOptionalBool(data, 'featured') &&
-        data.published is bool &&
-        isOptionalBool(data, 'archived') &&
-        isOptionalString(data, 'createdBy', 160) &&
-        isOptionalString(data, 'updatedBy', 160) &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
+        isValidPackageCore(data) &&
+        isValidPackageLogistics(data) &&
+        isValidPackagePricing(data) &&
+        isValidPackageMeta(data);
     }
 
     function isValidPackageService(data) {
@@ -503,34 +546,31 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is timestamp);
     }
 
-    function isValidInquiry(data) {
-      return data.keys().hasAll(['inquiryType', 'fullName', 'email', 'message', 'status', 'referenceCode', 'createdAt']) &&
-        data.keys().hasOnly([
-          'inquiryType', 'fullName', 'email', 'phone', 'whatsapp', 'country',
-          'packageTitle', 'preferredDestination', 'travelDate', 'altTravelDate',
-          'travelEndDate', 'adultsCount', 'childrenCount', 'travelersCount',
-          'tourFormat', 'travelStyle', 'accommodationPref', 'transportPref',
-          'specialRequirements', 'budgetRange', 'interests', 'durationPreference',
-          'subject', 'message', 'status', 'referenceCode',
-          'internalNotes', 'quotationAmountNpr', 'quotationCurrency',
-          'quotationSummary', 'quotationSentAt', 'payments', 'communications',
-          'emailNotifications', 'createdAt', 'updatedAt'
-        ]) &&
-        data.inquiryType in ['booking', 'custom_trip', 'contact'] &&
-        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
-        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+    function isValidInquiryCore(data) {
+      return data.inquiryType in ['booking', 'custom_trip', 'contact'] &&
+        isRequiredString(data, 'fullName', 2, 120) &&
+        isRequiredString(data, 'email', 5, 160) &&
         isOptionalString(data, 'phone', 60) &&
         isOptionalString(data, 'whatsapp', 60) &&
         isOptionalString(data, 'country', 80) &&
+        hasCanonicalPackageRefs(data) &&
         isOptionalString(data, 'packageTitle', 160) &&
+        isOptionalNumber(data, 'packageDurationDays') &&
+        isOptionalNumber(data, 'approvedUnitPrice') &&
+        isOptionalCurrency(data, 'approvedPriceCurrency') &&
+        isOptionalBool(data, 'priceVerifiedSnapshot') &&
+        (!('priceStatus' in data) || data.priceStatus in ['estimated', 'confirmed', 'on_request']) &&
         isOptionalString(data, 'preferredDestination', 160) &&
         isOptionalString(data, 'travelDate', 40) &&
         isOptionalString(data, 'altTravelDate', 40) &&
         isOptionalString(data, 'travelEndDate', 40) &&
         isOptionalNumber(data, 'adultsCount') &&
         isOptionalNumber(data, 'childrenCount') &&
-        isOptionalNumber(data, 'travelersCount') &&
-        (!('tourFormat' in data) || data.tourFormat in ['private', 'group', 'flexible']) &&
+        isOptionalNumber(data, 'travelersCount');
+    }
+
+    function isValidInquiryDetails(data) {
+      return (!('tourFormat' in data) || data.tourFormat in ['private', 'group', 'flexible']) &&
         isOptionalString(data, 'travelStyle', 100) &&
         isOptionalString(data, 'accommodationPref', 120) &&
         isOptionalString(data, 'transportPref', 120) &&
@@ -539,16 +579,20 @@ service cloud.firestore {
         isValidStringList(data, 'interests', 15) &&
         isOptionalString(data, 'durationPreference', 80) &&
         isOptionalString(data, 'subject', 160) &&
-        data.message is string && data.message.size() >= 5 && data.message.size() <= 3000 &&
+        isRequiredString(data, 'message', 5, 3000) &&
         data.status in [
           'new_inquiry', 'under_review', 'quotation_sent', 'awaiting_confirmation',
           'confirmed', 'payment_pending', 'partially_paid', 'fully_paid',
           'completed', 'cancelled', 'new', 'contacted', 'quoted', 'archived'
         ] &&
-        data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 32 &&
+        isRequiredString(data, 'referenceCode', 4, 32) &&
+        isOptionalString(data, 'assignedAdminUid', 128) &&
+        isOptionalString(data, 'assignedAdminEmail', 160) &&
+        isOptionalString(data, 'assignedAt', 40) &&
+        isOptionalString(data, 'confirmedAt', 40) &&
         isOptionalString(data, 'internalNotes', 4000) &&
         isOptionalNumber(data, 'quotationAmountNpr') &&
-        (!('quotationCurrency' in data) || data.quotationCurrency in ['NPR', 'USD', 'EUR', 'GBP', 'INR']) &&
+        isOptionalCurrency(data, 'quotationCurrency') &&
         isOptionalString(data, 'quotationSummary', 2500) &&
         isOptionalString(data, 'quotationSentAt', 40) &&
         isBoundedList(data, 'payments', 40) &&
@@ -556,6 +600,26 @@ service cloud.firestore {
         isBoundedList(data, 'emailNotifications', 60) &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidInquiry(data) {
+      return data.keys().hasAll(['inquiryType', 'fullName', 'email', 'message', 'status', 'referenceCode', 'createdAt']) &&
+        data.keys().hasOnly([
+          'inquiryType', 'fullName', 'email', 'phone', 'whatsapp', 'country',
+          'packageId', 'packageCode', 'packageSlug', 'packageTitle', 'packageDurationDays',
+          'approvedUnitPrice', 'approvedPriceCurrency', 'priceVerifiedSnapshot', 'priceStatus',
+          'preferredDestination', 'travelDate', 'altTravelDate',
+          'travelEndDate', 'adultsCount', 'childrenCount', 'travelersCount',
+          'tourFormat', 'travelStyle', 'accommodationPref', 'transportPref',
+          'specialRequirements', 'budgetRange', 'interests', 'durationPreference',
+          'subject', 'message', 'status', 'referenceCode',
+          'assignedAdminUid', 'assignedAdminEmail', 'assignedAt', 'confirmedAt',
+          'internalNotes', 'quotationAmountNpr', 'quotationCurrency',
+          'quotationSummary', 'quotationSentAt', 'payments', 'communications',
+          'emailNotifications', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidInquiryCore(data) &&
+        isValidInquiryDetails(data);
     }
 
     function isValidReview(data) {
@@ -603,6 +667,7 @@ service cloud.firestore {
         isOptionalString(data, 'displayName', 100) &&
         data.role in ['super_admin', 'administrator', 'content_manager', 'booking_manager', 'staff', 'admin'] &&
         isValidStringList(data, 'assignedModules', 20) &&
+        (!('assignedModules' in data) || !('roles' in data.assignedModules)) &&
         isOptionalBool(data, 'active') &&
         data.createdAt is timestamp &&
         (!('updatedAt' in data) || data.updatedAt is timestamp);
@@ -650,37 +715,21 @@ service cloud.firestore {
       ];
     }
 
-    function isValidCurrency(c) {
-      return c in ['NPR', 'USD', 'EUR', 'GBP', 'INR'];
-    }
-
-    function isValidFinancialPayment(data) {
-      return data.keys().hasAll([
-          'bookingReference', 'customerName', 'customerEmail', 'packageTitle',
-          'quotedAmount', 'currency', 'paymentKind', 'amount', 'method',
-          'transactionRef', 'paymentDate', 'status', 'verificationSource',
-          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
-        ]) &&
-        data.keys().hasOnly([
-          'bookingId', 'bookingReference', 'customerName', 'customerEmail',
-          'packageTitle', 'quotedAmount', 'currency', 'paymentKind', 'amount',
-          'method', 'providerLabel', 'transactionRef', 'paymentDate', 'status',
-          'verificationSource', 'verificationRef', 'verifiedByUid', 'verifiedByEmail',
-          'verifiedAt', 'notes', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
-        ]) &&
-        isOptionalString(data, 'bookingId', 128) &&
-        data.bookingReference is string && data.bookingReference.size() >= 3 && data.bookingReference.size() <= 40 &&
-        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
-        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 &&
-        data.packageTitle is string && data.packageTitle.size() >= 2 && data.packageTitle.size() <= 160 &&
-        data.quotedAmount is number && data.quotedAmount >= 0 && data.quotedAmount <= 100000000 &&
+    function isValidFinancialPaymentFields(data) {
+      return isOptionalString(data, 'bookingId', 128) &&
+        isRequiredString(data, 'bookingReference', 3, 40) &&
+        isRequiredString(data, 'customerName', 2, 120) &&
+        isRequiredString(data, 'customerEmail', 5, 160) &&
+        hasCanonicalPackageRefs(data) &&
+        isRequiredString(data, 'packageTitle', 2, 160) &&
+        isRequiredNumberRange(data, 'quotedAmount', 0, 100000000) &&
         isValidCurrency(data.currency) &&
         data.paymentKind in ['advance', 'balance', 'partial', 'full'] &&
         data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
         isValidPaymentMethod(data.method) &&
         isOptionalString(data, 'providerLabel', 80) &&
-        data.transactionRef is string && data.transactionRef.size() >= 3 && data.transactionRef.size() <= 120 &&
-        data.paymentDate is string && data.paymentDate.size() >= 8 && data.paymentDate.size() <= 32 &&
+        isRequiredString(data, 'transactionRef', 3, 120) &&
+        isRequiredString(data, 'paymentDate', 8, 32) &&
         data.status in [
           'pending_verification', 'awaiting_bank_proof', 'verified_paid',
           'failed', 'cancelled', 'partially_refunded', 'refunded'
@@ -693,19 +742,37 @@ service cloud.firestore {
         isOptionalString(data, 'verifiedByEmail', 160) &&
         isOptionalString(data, 'verifiedAt', 40) &&
         isOptionalString(data, 'notes', 1500) &&
-        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
-        data.createdByEmail is string && data.createdByEmail.size() >= 5 && data.createdByEmail.size() <= 160 &&
+        isRequiredString(data, 'createdByUid', 1, 128) &&
+        isRequiredString(data, 'createdByEmail', 5, 160) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
+    }
+
+    function isValidFinancialPayment(data) {
+      return data.keys().hasAll([
+          'bookingReference', 'customerName', 'customerEmail', 'packageTitle',
+          'quotedAmount', 'currency', 'paymentKind', 'amount', 'method',
+          'transactionRef', 'paymentDate', 'status', 'verificationSource',
+          'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'bookingId', 'bookingReference', 'customerName', 'customerEmail',
+          'packageId', 'packageCode', 'packageSlug', 'packageTitle',
+          'quotedAmount', 'currency', 'paymentKind', 'amount',
+          'method', 'providerLabel', 'transactionRef', 'paymentDate', 'status',
+          'verificationSource', 'verificationRef', 'verifiedByUid', 'verifiedByEmail',
+          'verifiedAt', 'notes', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidFinancialPaymentFields(data);
     }
 
     function isValidTransactionRefLock(data) {
       return data.keys().hasAll(['method', 'transactionRef', 'entityType', 'entityId', 'createdByUid', 'createdAt']) &&
         data.keys().hasOnly(['method', 'transactionRef', 'entityType', 'entityId', 'createdByUid', 'createdAt']) &&
         isValidPaymentMethod(data.method) &&
-        data.transactionRef is string && data.transactionRef.size() >= 3 && data.transactionRef.size() <= 120 &&
+        isRequiredString(data, 'transactionRef', 3, 120) &&
         data.entityType in ['payment', 'refund'] &&
-        data.entityId is string && data.entityId.size() >= 1 && data.entityId.size() <= 128 &&
+        isRequiredString(data, 'entityId', 1, 128) &&
         data.createdByUid is string && data.createdByUid == request.auth.uid &&
         data.createdAt is timestamp;
     }
@@ -718,25 +785,64 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'paymentId', 'bookingReference', 'customerName', 'customerEmail',
-          'packageTitle', 'amount', 'currency', 'method', 'refundRef', 'reason',
+          'packageId', 'packageCode', 'packageSlug', 'packageTitle',
+          'amount', 'currency', 'method', 'refundRef', 'reason',
           'status', 'processedDate', 'notes', 'requestedByUid', 'requestedByEmail',
           'createdAt', 'updatedAt'
         ]) &&
         isOptionalString(data, 'paymentId', 128) &&
-        data.bookingReference is string && data.bookingReference.size() >= 3 && data.bookingReference.size() <= 40 &&
-        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
-        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 &&
-        data.packageTitle is string && data.packageTitle.size() >= 2 && data.packageTitle.size() <= 160 &&
+        isRequiredString(data, 'bookingReference', 3, 40) &&
+        isRequiredString(data, 'customerName', 2, 120) &&
+        isRequiredString(data, 'customerEmail', 5, 160) &&
+        hasCanonicalPackageRefs(data) &&
+        isRequiredString(data, 'packageTitle', 2, 160) &&
         data.amount is number && data.amount > 0 && data.amount <= 100000000 &&
         isValidCurrency(data.currency) &&
         isValidPaymentMethod(data.method) &&
-        data.refundRef is string && data.refundRef.size() >= 3 && data.refundRef.size() <= 120 &&
-        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 600 &&
+        isRequiredString(data, 'refundRef', 3, 120) &&
+        isRequiredString(data, 'reason', 3, 600) &&
         data.status in ['requested', 'approved', 'processed', 'rejected'] &&
         isOptionalString(data, 'processedDate', 32) &&
         isOptionalString(data, 'notes', 1500) &&
-        data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128 &&
-        data.requestedByEmail is string && data.requestedByEmail.size() >= 5 && data.requestedByEmail.size() <= 160 &&
+        isRequiredString(data, 'requestedByUid', 1, 128) &&
+        isRequiredString(data, 'requestedByEmail', 5, 160) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidInvoiceAmounts(data) {
+      return isValidCurrency(data.currency) &&
+        isRequiredNumberRange(data, 'quotedAmount', 0, 100000000) &&
+        isRequiredNumberRange(data, 'advancePaid', 0, 100000000) &&
+        isRequiredNumberRange(data, 'balanceDue', 0, 100000000) &&
+        isOptionalString(data, 'serviceChargeLabel', 40) &&
+        isOptionalNumberRange(data, 'serviceChargeRatePercent', 0, 50) &&
+        isOptionalNumberRange(data, 'serviceChargeAmount', 0, 100000000) &&
+        isOptionalString(data, 'taxLabel', 40) &&
+        isRequiredNumberRange(data, 'taxRatePercent', 0, 50) &&
+        isRequiredNumberRange(data, 'taxAmount', 0, 100000000) &&
+        isRequiredNumberRange(data, 'totalWithTax', 0, 150000000);
+    }
+
+    function isValidInvoiceFields(data) {
+      return isRequiredString(data, 'invoiceNumber', 4, 40) &&
+        isOptionalString(data, 'bookingId', 128) &&
+        isRequiredString(data, 'bookingReference', 3, 40) &&
+        isRequiredString(data, 'customerName', 2, 120) &&
+        isRequiredString(data, 'customerEmail', 5, 160) &&
+        isOptionalString(data, 'customerPhone', 60) &&
+        isOptionalString(data, 'customerCountry', 80) &&
+        hasCanonicalPackageRefs(data) &&
+        isRequiredString(data, 'packageTitle', 2, 160) &&
+        isValidInvoiceAmounts(data) &&
+        data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 30 &&
+        data.paymentTerms is string && data.paymentTerms.size() <= 1200 &&
+        isOptionalString(data, 'notes', 1500) &&
+        data.status in ['draft', 'issued', 'partially_paid', 'paid', 'void'] &&
+        isRequiredString(data, 'issuedDate', 8, 32) &&
+        isRequiredString(data, 'dueDate', 8, 32) &&
+        isRequiredString(data, 'createdByUid', 1, 128) &&
+        isRequiredString(data, 'createdByEmail', 5, 160) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -751,38 +857,24 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'invoiceNumber', 'bookingId', 'bookingReference', 'customerName',
-          'customerEmail', 'customerPhone', 'customerCountry', 'packageTitle',
+          'customerEmail', 'customerPhone', 'customerCountry',
+          'packageId', 'packageCode', 'packageSlug', 'packageTitle',
           'currency', 'quotedAmount', 'advancePaid', 'balanceDue',
+          'serviceChargeLabel', 'serviceChargeRatePercent', 'serviceChargeAmount',
           'taxLabel', 'taxRatePercent', 'taxAmount', 'totalWithTax',
           'lineItems', 'paymentTerms', 'notes', 'status', 'issuedDate',
           'dueDate', 'createdByUid', 'createdByEmail', 'createdAt', 'updatedAt'
         ]) &&
+        isValidInvoiceFields(data);
+    }
+
+    function isValidInvoiceNumberLock(data) {
+      return data.keys().hasAll(['invoiceNumber', 'invoiceId', 'createdByUid', 'createdAt']) &&
+        data.keys().hasOnly(['invoiceNumber', 'invoiceId', 'createdByUid', 'createdAt']) &&
         data.invoiceNumber is string && data.invoiceNumber.size() >= 4 && data.invoiceNumber.size() <= 40 &&
-        isOptionalString(data, 'bookingId', 128) &&
-        data.bookingReference is string && data.bookingReference.size() >= 3 && data.bookingReference.size() <= 40 &&
-        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
-        data.customerEmail is string && data.customerEmail.size() >= 5 && data.customerEmail.size() <= 160 &&
-        isOptionalString(data, 'customerPhone', 60) &&
-        isOptionalString(data, 'customerCountry', 80) &&
-        data.packageTitle is string && data.packageTitle.size() >= 2 && data.packageTitle.size() <= 160 &&
-        isValidCurrency(data.currency) &&
-        data.quotedAmount is number && data.quotedAmount >= 0 && data.quotedAmount <= 100000000 &&
-        data.advancePaid is number && data.advancePaid >= 0 && data.advancePaid <= 100000000 &&
-        data.balanceDue is number && data.balanceDue >= 0 && data.balanceDue <= 100000000 &&
-        isOptionalString(data, 'taxLabel', 40) &&
-        data.taxRatePercent is number && data.taxRatePercent >= 0 && data.taxRatePercent <= 50 &&
-        data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000000 &&
-        data.totalWithTax is number && data.totalWithTax >= 0 && data.totalWithTax <= 150000000 &&
-        data.lineItems is list && data.lineItems.size() >= 1 && data.lineItems.size() <= 30 &&
-        data.paymentTerms is string && data.paymentTerms.size() <= 1200 &&
-        isOptionalString(data, 'notes', 1500) &&
-        data.status in ['draft', 'issued', 'partially_paid', 'paid', 'void'] &&
-        data.issuedDate is string && data.issuedDate.size() >= 8 && data.issuedDate.size() <= 32 &&
-        data.dueDate is string && data.dueDate.size() >= 8 && data.dueDate.size() <= 32 &&
-        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
-        data.createdByEmail is string && data.createdByEmail.size() >= 5 && data.createdByEmail.size() <= 160 &&
-        data.createdAt is timestamp &&
-        data.updatedAt is timestamp;
+        data.invoiceId is string && data.invoiceId.size() >= 1 && data.invoiceId.size() <= 128 &&
+        data.createdByUid is string && data.createdByUid == request.auth.uid &&
+        data.createdAt is timestamp;
     }
 
     function isValidPaymentConfig(data) {
@@ -854,8 +946,8 @@ service cloud.firestore {
     }
 
     match /destinations/{destinationId} {
-      allow get: if isValidId(destinationId) && (existing().published == true || canManageDestinations() || isAdmin());
-      allow list: if resource.data.published == true || canManageDestinations() || isAdmin();
+      allow get: if isValidId(destinationId) && (existing().published == true || canManageDestinations());
+      allow list: if resource.data.published == true || canManageDestinations();
       allow create: if isValidId(destinationId) && isValidDestination(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && canManageDestinations();
       allow update: if isValidId(destinationId) && isValidDestination(incoming()) &&
@@ -886,8 +978,8 @@ service cloud.firestore {
     }
 
     match /packages/{packageId} {
-      allow get: if isValidId(packageId) && (existing().published == true || canManagePackages() || isAdmin());
-      allow list: if resource.data.published == true || canManagePackages() || isAdmin();
+      allow get: if isValidId(packageId) && (existing().published == true || canManagePackages());
+      allow list: if resource.data.published == true || canManagePackages();
       allow create: if isValidId(packageId) && isValidPackage(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && canManagePackages();
       allow update: if isValidId(packageId) && isValidPackage(incoming()) &&
@@ -919,8 +1011,8 @@ service cloud.firestore {
     }
 
     match /packageServices/{serviceId} {
-      allow get: if isValidId(serviceId) && (canManagePackages() || isAdmin());
-      allow list: if canManagePackages() || isAdmin();
+      allow get: if isValidId(serviceId) && canManagePackages();
+      allow list: if canManagePackages();
       allow create: if isValidId(serviceId) && isValidPackageService(incoming()) &&
         incoming().updatedAt == request.time && canManagePackages();
       allow update: if isValidId(serviceId) && isValidPackageService(incoming()) &&
@@ -932,8 +1024,8 @@ service cloud.firestore {
     }
 
     match /adventureActivities/{activityId} {
-      allow get: if isValidId(activityId) && (existing().published == true || canManageActivities() || isAdmin());
-      allow list: if resource.data.published == true || canManageActivities() || isAdmin();
+      allow get: if isValidId(activityId) && (existing().published == true || canManageActivities());
+      allow list: if resource.data.published == true || canManageActivities();
       allow create: if isValidId(activityId) && isValidAdventureActivity(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && canManageActivities();
       allow update: if isValidId(activityId) && isValidAdventureActivity(incoming()) &&
@@ -950,8 +1042,8 @@ service cloud.firestore {
     }
 
     match /itineraries/{itineraryId} {
-      allow get: if isValidId(itineraryId) && (existing().published == true || canManageItineraries() || isAdmin());
-      allow list: if resource.data.published == true || canManageItineraries() || isAdmin();
+      allow get: if isValidId(itineraryId) && (existing().published == true || canManageItineraries());
+      allow list: if resource.data.published == true || canManageItineraries();
       allow create: if isValidId(itineraryId) && isValidItinerary(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && canManageItineraries();
       allow update: if isValidId(itineraryId) && isValidItinerary(incoming()) &&
@@ -965,8 +1057,8 @@ service cloud.firestore {
     }
 
     match /blogPosts/{postId} {
-      allow get: if isValidId(postId) && (existing().published == true || canManageContent() || isAdmin());
-      allow list: if resource.data.published == true || canManageContent() || isAdmin();
+      allow get: if isValidId(postId) && (existing().published == true || canManageContent());
+      allow list: if resource.data.published == true || canManageContent();
       allow create: if isValidId(postId) && isValidBlogPost(incoming()) &&
         incoming().createdAt == request.time && incoming().updatedAt == request.time && canManageContent();
       allow update: if isValidId(postId) && isValidBlogPost(incoming()) &&
@@ -1000,21 +1092,26 @@ service cloud.firestore {
       allow list: if canManageBookings();
       allow create: if isValidId(inquiryId) && isValidInquiry(incoming()) &&
         incoming().status in ['new_inquiry', 'new'] &&
-        !incoming().keys().hasAny([
+        (!('priceStatus' in incoming()) || incoming().priceStatus in ['estimated', 'on_request']) &&
+        !(incoming().keys().hasAny([
+          'assignedAdminUid', 'assignedAdminEmail', 'assignedAt', 'confirmedAt',
           'internalNotes', 'quotationAmountNpr', 'quotationCurrency',
           'quotationSummary', 'quotationSentAt', 'payments',
           'communications', 'emailNotifications', 'updatedAt'
-        ]) &&
+        ])) &&
         incoming().createdAt == request.time;
       allow update: if isValidId(inquiryId) && isValidInquiry(incoming()) && canManageBookings() &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'internalNotes', 'quotationAmountNpr', 'quotationCurrency',
+          'status', 'packageId', 'packageCode', 'packageSlug', 'packageTitle', 'packageDurationDays',
+          'approvedUnitPrice', 'approvedPriceCurrency', 'priceVerifiedSnapshot', 'priceStatus',
+          'assignedAdminUid', 'assignedAdminEmail', 'assignedAt', 'confirmedAt',
+          'internalNotes', 'quotationAmountNpr', 'quotationCurrency',
           'quotationSummary', 'quotationSentAt', 'payments',
           'communications', 'emailNotifications', 'updatedAt'
         ]);
-      allow delete: if isValidId(inquiryId) && canManageBookings();
+      allow delete: if isValidId(inquiryId) && isAdministrator();
     }
 
     match /customers/{customerId} {
@@ -1086,7 +1183,9 @@ service cloud.firestore {
       allow create: if isValidId(logId) && isValidActivityLog(incoming()) &&
         isAdmin() &&
         incoming().actorUid == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
         incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     function isValidNewsletterSubscriber(data) {
@@ -1098,11 +1197,13 @@ service cloud.firestore {
     }
 
     match /newsletterSubscribers/{subId} {
-      allow get: if isValidId(subId) && isAdmin();
-      allow list: if isAdmin();
+      // Subscriber emails are PII: restrict reads and deletes to customer/booking managers and administrators
+      allow get: if isValidId(subId) && canManageCustomers();
+      allow list: if canManageCustomers();
       allow create: if isValidId(subId) && isValidNewsletterSubscriber(incoming()) &&
         incoming().createdAt == request.time;
-      allow delete: if isValidId(subId) && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(subId) && isAdministrator();
     }
 
     match /payments/{paymentId} {
@@ -1112,6 +1213,7 @@ service cloud.firestore {
       allow create: if isValidId(paymentId) && isValidFinancialPayment(incoming()) &&
         canManageFinance() &&
         incoming().createdByUid == request.auth.uid &&
+        incoming().createdByEmail == request.auth.token.email &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         incoming().status in ['pending_verification', 'awaiting_bank_proof'] &&
@@ -1128,6 +1230,8 @@ service cloud.firestore {
           // Prevent client-side simulation of online gateway payment success
           incoming().status != 'verified_paid' ||
           (existing().method == 'bank_transfer' && incoming().verificationSource == 'manual_bank_statement' &&
+            incoming().verifiedByUid == request.auth.uid &&
+            incoming().verifiedByEmail == request.auth.token.email &&
             ('verificationRef' in incoming()) && incoming().verificationRef is string && incoming().verificationRef.size() >= 3)
         ) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1154,6 +1258,7 @@ service cloud.firestore {
       allow create: if isValidId(refundId) && isValidRefund(incoming()) &&
         canManageFinance() &&
         incoming().requestedByUid == request.auth.uid &&
+        incoming().requestedByEmail == request.auth.token.email &&
         incoming().status == 'requested' &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -1161,6 +1266,7 @@ service cloud.firestore {
         canManageFinance() &&
         incoming().createdAt == existing().createdAt &&
         incoming().requestedByUid == existing().requestedByUid &&
+        incoming().requestedByEmail == existing().requestedByEmail &&
         incoming().refundRef == existing().refundRef &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
@@ -1175,6 +1281,7 @@ service cloud.firestore {
       allow create: if isValidId(invoiceId) && isValidInvoice(incoming()) &&
         canManageFinance() &&
         incoming().createdByUid == request.auth.uid &&
+        incoming().createdByEmail == request.auth.token.email &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(invoiceId) && isValidInvoice(incoming()) &&
@@ -1182,12 +1289,22 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().invoiceNumber == existing().invoiceNumber &&
         incoming().createdByUid == existing().createdByUid &&
+        incoming().createdByEmail == existing().createdByEmail &&
         incoming().updatedAt == request.time &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'status', 'advancePaid', 'balanceDue', 'paymentTerms',
           'notes', 'dueDate', 'updatedAt'
         ]);
       allow delete: if isValidId(invoiceId) && isSuperAdmin() && existing().status == 'draft';
+    }
+
+    match /invoiceNumbers/{invKey} {
+      // Atomic unique invoice number lock: create-only, immutable forever
+      allow get: if isValidId(invKey) && canManageFinance();
+      allow create: if isValidId(invKey) && isValidInvoiceNumberLock(incoming()) &&
+        canManageFinance() &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     match /paymentConfig/{providerId} {
@@ -1214,6 +1331,8 @@ service cloud.firestore {
       allow list: if canManageFinance();
       allow create: if isValidId(logId) && isValidPaymentAuditLog(incoming()) &&
         canManageFinance() &&
+        incoming().actorUid == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
     }

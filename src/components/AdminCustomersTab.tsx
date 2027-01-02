@@ -4,7 +4,7 @@ import { FileSpreadsheet, Mail, MessageCircle, Plus, Search, Trash2, X } from 'l
 import { useApp } from '../context/AppContext';
 import { db } from '../lib/firebase';
 import { buildMailtoUrl, buildWhatsAppUrl, normalizeBookingStatus } from '../lib/bookingUtils';
-import { logAdminActivity } from '../lib/adminRbac';
+import { isAdministratorRole, logAdminActivity } from '../lib/adminRbac';
 import { isValidEmail, sanitizeCsvCell, sanitizeString } from '../lib/firestoreValidation';
 import { ConfirmDialog } from './ConfirmDialog';
 import { CustomerRecord, InquiryRecord } from '../types';
@@ -235,6 +235,11 @@ export function AdminCustomersTab({
 
   const handleDelete = async () => {
     if (!confirmDelete) return;
+    if (!isAdministratorRole(adminRole)) {
+      onError('Only administrators can permanently delete customer profiles.');
+      setConfirmDelete(null);
+      return;
+    }
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'customers', confirmDelete.id));
@@ -574,7 +579,7 @@ export function AdminCustomersTab({
                 >
                   {t('admin.customersCms.saveProfile')}
                 </button>
-                {selected?.savedRecord && (
+                {selected?.savedRecord && isAdministratorRole(adminRole) && (
                   <button
                     type="button"
                     onClick={() => setConfirmDelete(selected.savedRecord!)}

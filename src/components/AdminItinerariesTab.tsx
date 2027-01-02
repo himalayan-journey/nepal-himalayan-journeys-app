@@ -37,6 +37,7 @@ import {
   TravelPackage,
 } from '../types';
 import { ItineraryTimeline } from './ItineraryTimeline';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminItinerariesTabProps {
   packages: TravelPackage[];
@@ -189,6 +190,7 @@ export function AdminItinerariesTab({
   const [items, setItems] = useState<ItineraryTemplate[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<ItineraryTemplate | null>(null);
 
   const [editingDoc, setEditingDoc] = useState<ItineraryTemplate | null>(null);
   const [showBuilder, setShowBuilder] = useState(false);
@@ -472,6 +474,7 @@ export function AdminItinerariesTab({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'itineraries', it.id));
+      setPendingDelete(null);
       await loadAllItineraries();
       await refreshPublicContent();
       onFlash(t('admin.itinerariesCms.messages.deleted', { name: it.title }));
@@ -483,7 +486,8 @@ export function AdminItinerariesTab({
   };
 
   const handleCopyLink = async (itSlug: string) => {
-    const shareUrl = `${window.location.origin}/itineraries/${itSlug}`;
+    const basePath = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+    const shareUrl = `${window.location.origin}${basePath}/itineraries/${itSlug}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
     } catch {
@@ -497,33 +501,41 @@ export function AdminItinerariesTab({
     onFlash(t('admin.itinerariesCms.messages.linkCopied'));
   };
 
-  const handleExportPdfFromBuilder = () => {
-    const cleanedDays = editableToItineraryDays(days);
-    exportItineraryToPdf({
-      title: title || 'Itinerary',
-      subtitle,
-      region,
-      overview,
-      days: cleanedDays,
-      dataVerified,
-      verificationNote,
-      settings,
-    });
-    onFlash(t('admin.itinerariesCms.messages.pdfExported', { name: title || 'Itinerary' }));
+  const handleExportPdfFromBuilder = async () => {
+    try {
+      const cleanedDays = editableToItineraryDays(days);
+      await exportItineraryToPdf({
+        title: title || 'Itinerary',
+        subtitle,
+        region,
+        overview,
+        days: cleanedDays,
+        dataVerified,
+        verificationNote,
+        settings,
+      });
+      onFlash(t('admin.itinerariesCms.messages.pdfExported', { name: title || 'Itinerary' }));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'PDF export failed');
+    }
   };
 
-  const handleExportPdfFromRow = (it: ItineraryTemplate) => {
-    exportItineraryToPdf({
-      title: it.title,
-      subtitle: it.subtitle,
-      region: it.region,
-      overview: it.overview,
-      days: it.days ?? [],
-      dataVerified: it.dataVerified,
-      verificationNote: it.verificationNote,
-      settings,
-    });
-    onFlash(t('admin.itinerariesCms.messages.pdfExported', { name: it.title }));
+  const handleExportPdfFromRow = async (it: ItineraryTemplate) => {
+    try {
+      await exportItineraryToPdf({
+        title: it.title,
+        subtitle: it.subtitle,
+        region: it.region,
+        overview: it.overview,
+        days: it.days ?? [],
+        dataVerified: it.dataVerified,
+        verificationNote: it.verificationNote,
+        settings,
+      });
+      onFlash(t('admin.itinerariesCms.messages.pdfExported', { name: it.title }));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : 'PDF export failed');
+    }
   };
 
   return (
@@ -1301,7 +1313,7 @@ export function AdminItinerariesTab({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => handleDelete(it)}
+                  onClick={() => setPendingDelete(it)}
                   aria-label={t('admin.itinerariesCms.actions.deleteAria', { name: it.title })}
                   className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                 >
@@ -1312,6 +1324,22 @@ export function AdminItinerariesTab({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete "${pendingDelete.title}"?` : undefined}
+        message={
+          pendingDelete
+            ? `This will permanently delete the itinerary "${pendingDelete.title}" and remove its shared link. This action cannot be undone.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) void handleDelete(pendingDelete);
+        }}
+      />
 
       {/* Preview Modal */}
       {previewData && (

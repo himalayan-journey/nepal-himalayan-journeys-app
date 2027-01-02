@@ -119,9 +119,14 @@
         "title": "Activity Not Found",
         "description": "Adventure activity details in Nepal."
       }
+    },
+    "pageNotFound": {
+      "title": "Page Not Found",
+      "description": "The page you requested could not be found on Nepal Himalayan Journeys."
     }
   },
   "common": {
+    "skipToMain": "Skip to main content",
     "home": "Home",
     "currency": "Currency",
     "language": "Language",
@@ -765,7 +770,15 @@
       "humanCheck": "Please answer the simple verification question correctly.",
       "cooldown": "Please wait {{seconds}} seconds before submitting another inquiry.",
       "message": "Please share a short note about your inquiry or travel plans.",
-      "submitFailed": "We could not save your inquiry right now. Please try again or reach out using the email/WhatsApp details in Contact Us."
+      "submitFailed": "We could not save your inquiry right now. Please try again or reach out using the email/WhatsApp details in Contact Us.",
+      "duplicateRecent": "A matching inquiry was submitted moments ago. Please wait a few minutes or contact us on WhatsApp with your reference code."
+    },
+    "bookingSummary": {
+      "daysOnly": "{{days}} Days",
+      "daysNights": "{{days}} Days / {{nights}} Nights",
+      "estPerPerson": "Est. {{price}} / person",
+      "estTotal": "Estimated total ({{count}} pax): {{price}} — final quote confirmed in writing",
+      "priceOnRequest": "Price on Request — custom quote after review"
     },
     "receipt": {
       "title": "Inquiry Received — Not Yet Confirmed",
@@ -1578,6 +1591,7 @@
         "highlightsSection": "9. Package Highlights",
         "requirements": "10. Requirements, Safety & Trekking Specs",
         "bookingPolicies": "11. Booking Information, Policies & FAQs",
+        "faqs": "11b. Frequently Asked Questions",
         "media": "12. Media, Video, Brochure & Route Map",
         "seo": "13. SEO & Search-Friendly URL",
         "visibility": "14. Administration & Status"

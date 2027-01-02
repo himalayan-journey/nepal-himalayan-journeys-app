@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { deleteDoc, doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { Pencil, Plus, Search, Shield, Trash2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ALL_ADMIN_MODULES, logAdminActivity, normalizeAdminRole, ROLE_ORDER } from '../lib/adminRbac';
+import { ALL_ADMIN_MODULES, logAdminActivity, normalizeAdminRole, ROLE_ORDER, SENSITIVE_ADMIN_MODULES } from '../lib/adminRbac';
 import { BOOTSTRAPPED_ADMIN_EMAIL, db } from '../lib/firebase';
 import { isValidEmail, sanitizeString } from '../lib/firestoreValidation';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -154,6 +154,11 @@ export function AdminRolesTab({ adminUsers, onReload, onFlash, onError }: AdminR
 
   const handleDelete = async () => {
     if (!confirmDelete || !isSuper) return;
+    if (confirmDelete.id === user?.uid) {
+      onError('You cannot revoke your own active admin account.');
+      setConfirmDelete(null);
+      return;
+    }
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'admins', confirmDelete.id));
@@ -282,9 +287,11 @@ export function AdminRolesTab({ adminUsers, onReload, onFlash, onError }: AdminR
                           <button type="button" onClick={() => startEdit(rec)} aria-label={t('admin.contentCms.edit')} className="p-1.5 text-[#1E4D6B] cursor-pointer">
                             <Pencil className="w-4 h-4" />
                           </button>
-                          <button type="button" onClick={() => setConfirmDelete(rec)} aria-label={t('common.delete')} className="p-1.5 text-[#991B1B] cursor-pointer">
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          {rec.id !== user?.uid && (
+                            <button type="button" onClick={() => setConfirmDelete(rec)} aria-label={t('common.delete')} className="p-1.5 text-[#991B1B] cursor-pointer">
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </>
                       )}
                     </td>
@@ -343,7 +350,10 @@ export function AdminRolesTab({ adminUsers, onReload, onFlash, onError }: AdminR
                           checked={modules.includes(mod)}
                           onChange={() => toggleModule(mod)}
                         />
-                        <span>{t(`admin.tabs.${MODULE_TAB_KEY[mod]}`)}</span>
+                        <span>
+                          {t(`admin.tabs.${MODULE_TAB_KEY[mod]}`)}
+                          {SENSITIVE_ADMIN_MODULES.includes(mod) ? ' (sensitive)' : ''}
+                        </span>
                       </label>
                     ))}
                   </div>

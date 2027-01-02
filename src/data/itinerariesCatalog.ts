@@ -6,18 +6,18 @@ export const DEFAULT_ITINERARIES: ItineraryTemplate[] = [
     id: 'itin-ktm-pokhara-chitwan',
     slug: 'kathmandu-pokhara-chitwan-tour',
     title: 'Kathmandu – Pokhara – Chitwan Tour',
-    subtitle: '7-day cultural heritage, lakeside mountain views, and lowland wildlife journey',
+    subtitle: '7-day variant outline covering cultural heritage, lakeside mountain views, and lowland wildlife',
     overview:
-      'A balanced Nepal itinerary linking Kathmandu Valley’s historic courtyards, Pokhara’s lakeside hills, and Chitwan’s buffer-zone forests. Travel durations, exact hotel tiers, distances, and elevation values should be confirmed by an administrator before finalizing guest quotations.',
+      'A balanced Nepal itinerary linking Kathmandu Valley’s historic courtyards, Pokhara’s lakeside hills, and Chitwan’s buffer-zone forests. This 7-day variant pairs with the 8-day canonical package (pkg-golden-triangle-nepal); travel durations, exact hotel tiers, distances, and elevation values should be confirmed by an administrator before finalizing guest quotations.',
     packageId: 'pkg-golden-triangle-nepal',
     packageSlug: 'kathmandu-pokhara-chitwan-tour',
-    packageTitle: 'Kathmandu Pokhara Chitwan Tour – 7 Days',
+    packageTitle: 'Kathmandu, Pokhara & Chitwan Classic (7-Day Variant Outline)',
     category: 'tour',
     region: 'Kathmandu · Pokhara · Chitwan',
     isTemplate: true,
     dataVerified: false,
     verificationNote:
-      'Draft schedule outline — road durations, exact distances, elevations, and meal inclusions are confirmed upon booking inquiry.',
+      'Draft 7-day outline linked to the 8-day canonical package (NHJ-TOUR-201). Confirm exact day count, road durations, distances, elevations, and meal inclusions upon booking inquiry.',
     status: 'published',
     published: true,
     days: [

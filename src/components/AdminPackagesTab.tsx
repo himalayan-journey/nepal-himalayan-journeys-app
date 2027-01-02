@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   collection,
   deleteDoc,
@@ -40,6 +40,7 @@ import { TREKKING_REGION_GROUPS } from '../data/trekkingCatalog';
 import { logAdminActivity } from '../lib/adminRbac';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { isSafeHttpOrRelativeUrl, sanitizeString, toSlug } from '../lib/firestoreValidation';
+import { validatePackageUniqueness } from '../lib/masterDataRepository';
 import { downloadMasterTemplate, exportPackagesToExcel } from '../lib/packageExcel';
 import {
   generateUniquePackageCode,
@@ -71,8 +72,11 @@ import {
   TrekkingRegionGroup,
 } from '../types';
 import { ConfirmDialog } from './ConfirmDialog';
-import { AdminPackageExcelModal } from './AdminPackageExcelModal';
 import { AdminPackagePreviewModal } from './AdminPackagePreviewModal';
+
+const AdminPackageExcelModal = React.lazy(() =>
+  import('./AdminPackageExcelModal').then((m) => ({ default: m.AdminPackageExcelModal })),
+);
 
 interface AdminPackagesTabProps {
   destinations: Destination[];
@@ -395,6 +399,8 @@ export function AdminPackagesTab({
   const [showExcelImport, setShowExcelImport] = useState(false);
   const [previewDoc, setPreviewDoc] = useState<TravelPackage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<TravelPackage | null>(null);
+  const [pendingCategoryDelete, setPendingCategoryDelete] = useState<PackageCategoryRecord | null>(null);
+  const [pendingServiceDelete, setPendingServiceDelete] = useState<ReusablePackageService | null>(null);
 
   const [form, setForm] = useState<PackageFormState>(EMPTY_FORM);
 
@@ -676,9 +682,22 @@ export function AdminPackagesTab({
       : generateUniquePackageSlug(title, allPkgs, editingDoc?.id);
     if (slug.length < 2) return onError(t('admin.packagesCms.messages.slugInvalid'));
 
-    const packageCode =
+    const packageCode = (
       sanitizeString(form.packageCode, 40) ||
-      generateUniquePackageCode(form.category, allPkgs, editingDoc?.id);
+      generateUniquePackageCode(form.category, allPkgs, editingDoc?.id)
+    ).toUpperCase();
+
+    const docIdCandidate = editingDoc
+      ? editingDoc.id
+      : `pkg-${slug.slice(0, 60)}-${Date.now().toString(36).slice(-4)}`;
+    const uniqueness = validatePackageUniqueness(
+      { id: docIdCandidate, slug, packageCode, title },
+      allPkgs,
+      editingDoc?.id,
+    );
+    if (uniqueness.errors.length > 0) {
+      return onError(uniqueness.errors.join(' '));
+    }
 
     const region = sanitizeString(form.region, 100);
     if (!region) return onError(t('admin.packagesCms.messages.regionRequired'));
@@ -1110,6 +1129,7 @@ export function AdminPackagesTab({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'packageCategories', cat.id));
+      setPendingCategoryDelete(null);
       await refreshPublicContent();
       onFlash(t('admin.packagesCms.categories.deleted', { name: cat.name }));
     } catch (err) {
@@ -1158,6 +1178,7 @@ export function AdminPackagesTab({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'packageServices', svc.id));
+      setPendingServiceDelete(null);
       await loadServices();
       onFlash(t('admin.packagesCms.services.deleted', { name: svc.name }));
     } catch (err) {
@@ -1269,17 +1290,21 @@ export function AdminPackagesTab({
   };
 
   const handleExportExcel = async () => {
-    const exportList = filteredAndSorted.length > 0 ? filteredAndSorted : allPkgs;
-    exportPackagesToExcel(exportList);
-    await logAdminActivity({
-      actorUid: user?.uid,
-      actorEmail: user?.email,
-      actorRole: adminRole,
-      action: 'export',
-      module: 'packages',
-      summary: `Exported ${exportList.length} packages to Master Excel (.xlsx)`,
-    });
-    onFlash(t('admin.packagesCms.excel.exported', { count: exportList.length }));
+    try {
+      const exportList = filteredAndSorted.length > 0 ? filteredAndSorted : allPkgs;
+      await exportPackagesToExcel(exportList);
+      await logAdminActivity({
+        actorUid: user?.uid,
+        actorEmail: user?.email,
+        actorRole: adminRole,
+        action: 'export',
+        module: 'packages',
+        summary: `Exported ${exportList.length} packages to Master Excel (.xlsx)`,
+      });
+      onFlash(t('admin.packagesCms.excel.exported', { count: exportList.length }));
+    } catch (err) {
+      onError(err instanceof Error ? err.message : t('admin.packagesCms.excel.failed'));
+    }
   };
 
   const liveUrlPreview = `/${form.category === 'trekking' ? 'trekking' : 'tour-packages'}/${toSlug(form.slug || form.title || 'package-slug')}`;
@@ -1304,9 +1329,13 @@ export function AdminPackagesTab({
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => {
-              downloadMasterTemplate();
-              onFlash(t('admin.packagesCms.excel.templateDownloaded'));
+            onClick={async () => {
+              try {
+                await downloadMasterTemplate();
+                onFlash(t('admin.packagesCms.excel.templateDownloaded'));
+              } catch (err) {
+                onError(err instanceof Error ? err.message : t('admin.packagesCms.excel.failed'));
+              }
             }}
             className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-[#1C201E]/25 bg-white text-[#1C201E] hover:bg-[#F5F2EC] cursor-pointer"
           >
@@ -1471,7 +1500,7 @@ export function AdminPackagesTab({
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => handleDeleteCategory(cat)}
+                    onClick={() => setPendingCategoryDelete(cat)}
                     aria-label={t('admin.packagesCms.categories.deleteAria', { name: cat.name })}
                     className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                   >
@@ -1612,7 +1641,7 @@ export function AdminPackagesTab({
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDeleteService(svc)}
+                      onClick={() => setPendingServiceDelete(svc)}
                       className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -3661,16 +3690,18 @@ export function AdminPackagesTab({
 
       {/* Master Excel Import Modal */}
       {showExcelImport && (
-        <AdminPackageExcelModal
-          existingPackages={allPkgs}
-          onClose={() => setShowExcelImport(false)}
-          onImported={async () => {
-            await loadAllPackages();
-            await refreshPublicContent();
-          }}
-          onFlash={onFlash}
-          onError={onError}
-        />
+        <Suspense fallback={null}>
+          <AdminPackageExcelModal
+            existingPackages={allPkgs}
+            onClose={() => setShowExcelImport(false)}
+            onImported={async () => {
+              await loadAllPackages();
+              await refreshPublicContent();
+            }}
+            onFlash={onFlash}
+            onError={onError}
+          />
+        </Suspense>
       )}
 
       {/* Delete Confirmation Dialog */}
@@ -3686,6 +3717,38 @@ export function AdminPackagesTab({
         busy={busy}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDeletePackage}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingCategoryDelete)}
+        title={pendingCategoryDelete ? `Delete category "${pendingCategoryDelete.name}"?` : undefined}
+        message={
+          pendingCategoryDelete
+            ? `This will permanently remove the category "${pendingCategoryDelete.name}". Packages assigned to it will retain their existing data.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingCategoryDelete(null)}
+        onConfirm={() => {
+          if (pendingCategoryDelete) void handleDeleteCategory(pendingCategoryDelete);
+        }}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingServiceDelete)}
+        title={pendingServiceDelete ? `Delete service "${pendingServiceDelete.name}"?` : undefined}
+        message={
+          pendingServiceDelete
+            ? `This will permanently remove "${pendingServiceDelete.name}" from the reusable service library.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingServiceDelete(null)}
+        onConfirm={() => {
+          if (pendingServiceDelete) void handleDeleteService(pendingServiceDelete);
+        }}
       />
     </div>
   );

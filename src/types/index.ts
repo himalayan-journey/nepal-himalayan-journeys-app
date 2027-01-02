@@ -1,3 +1,5 @@
+export * from './masterData';
+
 export type PackageCategory =
   | 'tour'
   | 'trekking'
@@ -454,7 +456,15 @@ export interface InquiryRecord {
   phone?: string;
   whatsapp?: string;
   country?: string;
+  packageId?: string;
+  packageCode?: string;
+  packageSlug?: string;
   packageTitle?: string;
+  packageDurationDays?: number;
+  approvedUnitPrice?: number;
+  approvedPriceCurrency?: CurrencyCode;
+  priceVerifiedSnapshot?: boolean;
+  priceStatus?: 'estimated' | 'confirmed' | 'on_request';
   preferredDestination?: string;
   travelDate?: string;
   altTravelDate?: string;
@@ -474,6 +484,10 @@ export interface InquiryRecord {
   message: string;
   status: InquiryStatus;
   referenceCode: string;
+  assignedAdminUid?: string;
+  assignedAdminEmail?: string;
+  assignedAt?: string;
+  confirmedAt?: string;
   internalNotes?: string;
   quotationAmountNpr?: number;
   quotationCurrency?: CurrencyCode;
@@ -627,6 +641,9 @@ export interface FinancialPaymentRecord {
   bookingReference: string;
   customerName: string;
   customerEmail: string;
+  packageId?: string;
+  packageCode?: string;
+  packageSlug?: string;
   packageTitle: string;
   quotedAmount: number;
   currency: CurrencyCode;
@@ -657,6 +674,9 @@ export interface RefundRecord {
   bookingReference: string;
   customerName: string;
   customerEmail: string;
+  packageId?: string;
+  packageCode?: string;
+  packageSlug?: string;
   packageTitle: string;
   amount: number;
   currency: CurrencyCode;
@@ -690,11 +710,17 @@ export interface InvoiceRecord {
   customerEmail: string;
   customerPhone?: string;
   customerCountry?: string;
+  packageId?: string;
+  packageCode?: string;
+  packageSlug?: string;
   packageTitle: string;
   currency: CurrencyCode;
   quotedAmount: number;
   advancePaid: number;
   balanceDue: number;
+  serviceChargeLabel?: string;
+  serviceChargeRatePercent?: number;
+  serviceChargeAmount?: number;
   taxLabel?: string;
   taxRatePercent: number;
   taxAmount: number;

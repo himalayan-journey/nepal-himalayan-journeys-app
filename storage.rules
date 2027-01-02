@@ -1,0 +1,87 @@
+rules_version = '2';
+
+// Hardened default-deny Firebase Storage rules for Nepal Himalayan Journeys.
+// NOTE: Review carefully before deploying manually via Firebase CLI/Console.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'ttfinance.app@gmail.com';
+    }
+
+    function hasActiveAdminDoc() {
+      return isVerified() &&
+        firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)) &&
+        firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.active != false;
+    }
+
+    function isAdministrator() {
+      return isBootstrappedAdmin() || (
+        hasActiveAdminDoc() &&
+        firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.role in ['super_admin', 'administrator', 'admin']
+      );
+    }
+
+    function hasContentWriteAccess() {
+      return isAdministrator() || (
+        hasActiveAdminDoc() && (
+          firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.role == 'content_manager' ||
+          (
+            firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.role == 'staff' &&
+            ('assignedModules' in firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data) &&
+            firestore.get(/databases/(default)/documents/admins/$(request.auth.uid)).data.assignedModules.hasAny([
+              'packages', 'trekking', 'destinations', 'itineraries', 'activities', 'blog', 'gallery'
+            ])
+          )
+        )
+      );
+    }
+
+    function isAllowedImageUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 10 * 1024 * 1024 &&
+        request.resource.contentType.matches('image/(jpeg|png|webp|avif)');
+    }
+
+    function isAllowedPdfUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 15 * 1024 * 1024 &&
+        request.resource.contentType == 'application/pdf';
+    }
+
+    // Public catalog media (read-only for visitors; writes restricted to verified content/admin roles)
+    match /public-media/images/{fileName} {
+      allow read: if true;
+      allow create, update: if hasContentWriteAccess() &&
+        fileName.matches('^[a-zA-Z0-9._\\-]{3,120}$') &&
+        isAllowedImageUpload();
+      allow delete: if isAdministrator();
+    }
+
+    match /public-media/brochures/{fileName} {
+      allow read: if true;
+      allow create, update: if hasContentWriteAccess() &&
+        fileName.matches('^[a-zA-Z0-9._\\-]{3,120}$') &&
+        isAllowedPdfUpload();
+      allow delete: if isAdministrator();
+    }
+
+    // Private financial/customer documents remain strictly admin-only and never publicly readable
+    match /private/{folder}/{fileName} {
+      allow read: if isAdministrator() &&
+        folder in ['receipts', 'invoices', 'documents'];
+      allow write: if false;
+    }
+  }
+}

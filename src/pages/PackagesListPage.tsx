@@ -3,6 +3,7 @@ import { Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usePageSeo } from '../lib/seo';
 import { PackageCard } from '../components/PackageCard';
+import { EmptyState, LoadingState, PageHeader } from '../components/ui/PublicUi';
 import { DifficultyLevel, PackageCategory, TourType } from '../types';
 
 interface PackagesListPageProps {
@@ -68,7 +69,7 @@ export function PackagesListPage({
   description,
   categoryFilter = 'all',
 }: PackagesListPageProps) {
-  const { packages, packageCategories, destinations, settings, t } = useApp();
+  const { packages, packageCategories, destinations, settings, contentLoading, t } = useApp();
   const [search, setSearch] = useState('');
   const [destinationFilter, setDestinationFilter] = useState('all');
   const [tourCategoryFilter, setTourCategoryFilter] = useState('all');
@@ -84,6 +85,8 @@ export function PackagesListPage({
     title,
     description,
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   const hasActiveFilters =
@@ -230,20 +233,20 @@ export function PackagesListPage({
 
   return (
     <main className="max-w-7xl mx-auto px-6 sm:px-8 py-14 space-y-10">
-      <div className="max-w-2xl">
-        <p className="text-xs text-[#1E4D6B] font-medium mb-2">{eyebrow}</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-          {title}
-        </h1>
-        <p className="text-base text-[#5A625D] leading-relaxed">{description}</p>
-      </div>
+      <PageHeader
+        eyebrow={eyebrow}
+        title={title}
+        description={description}
+        maxWidthClass="max-w-2xl"
+      />
 
       {/* Category Quick Browse Strip */}
       <div className="flex flex-wrap gap-x-5 gap-y-2 pb-4 border-b border-[#1C201E]/10 text-sm">
         <button
           type="button"
+          aria-pressed={tourCategoryFilter === 'all'}
           onClick={() => setTourCategoryFilter('all')}
-          className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+          className={`min-h-[36px] pb-1 border-b-2 transition-colors cursor-pointer ${
             tourCategoryFilter === 'all'
               ? 'border-[#1A3C2F] text-[#1A3C2F] font-medium'
               : 'border-transparent text-[#5A625D] hover:text-[#1C201E]'
@@ -255,8 +258,9 @@ export function PackagesListPage({
           <button
             key={cat.id}
             type="button"
+            aria-pressed={tourCategoryFilter === cat.slug}
             onClick={() => setTourCategoryFilter(cat.slug)}
-            className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+            className={`min-h-[36px] pb-1 border-b-2 transition-colors cursor-pointer ${
               tourCategoryFilter === cat.slug
                 ? 'border-[#1A3C2F] text-[#1A3C2F] font-medium'
                 : 'border-transparent text-[#5A625D] hover:text-[#1C201E]'
@@ -420,26 +424,30 @@ export function PackagesListPage({
         </div>
       </div>
 
-      {list.length > 0 ? (
+      {contentLoading && packages.length === 0 ? (
+        <LoadingState label={t('common.loading')} />
+      ) : list.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
           {list.map((pkg) => (
             <PackageCard key={pkg.id} pkg={pkg} />
           ))}
         </div>
       ) : (
-        <div className="bg-[#F5F2EC] p-12 text-center space-y-3">
-          <h2 className="font-display text-2xl text-[#1A3C2F]">{t('packages.emptyTitle')}</h2>
-          <p className="text-sm text-[#5A625D]">{t('packages.emptyBody')}</p>
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-2 px-5 py-2 text-xs font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] cursor-pointer"
-            >
-              {t('packages.resetFilters')}
-            </button>
-          )}
-        </div>
+        <EmptyState
+          title={t('packages.emptyTitle')}
+          description={t('packages.emptyBody')}
+          action={
+            hasActiveFilters ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="nhj-btn-primary text-xs"
+              >
+                {t('packages.resetFilters')}
+              </button>
+            ) : undefined
+          }
+        />
       )}
 
       <p className="text-xs text-[#5A625D] pt-4 border-t border-[#1C201E]/8">

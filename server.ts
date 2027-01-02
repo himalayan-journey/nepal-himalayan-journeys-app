@@ -4,7 +4,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import {
+  calculateInvoiceTotals,
+  validatePaymentInput,
+  validateRefundRequest,
+} from './src/lib/financeCalculations.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -173,6 +178,171 @@ function getWebhookSecret(provider: string): string {
   }
 }
 
+const GOOGLE_CERTS_URL =
+  'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+
+let cachedGoogleCerts: { certs: Record<string, string>; expiresAt: number } | null = null;
+
+function resolveFirebaseProjectId(): string {
+  if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_PROJECT_ID.trim()) {
+    return process.env.FIREBASE_PROJECT_ID.trim();
+  }
+  try {
+    const cfgPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (fs.existsSync(cfgPath)) {
+      const parsed = JSON.parse(fs.readFileSync(cfgPath, 'utf8')) as { projectId?: string };
+      if (parsed.projectId) return parsed.projectId;
+    }
+  } catch {
+    // Fall through cleanly
+  }
+  return '';
+}
+
+async function getGooglePublicCerts(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (cachedGoogleCerts && now < cachedGoogleCerts.expiresAt) {
+    return cachedGoogleCerts.certs;
+  }
+  const resp = await fetch(GOOGLE_CERTS_URL);
+  if (!resp.ok) {
+    throw new Error('Unable to fetch Firebase public signing certificates.');
+  }
+  const certs = (await resp.json()) as Record<string, string>;
+  const cc = resp.headers.get('cache-control') || '';
+  const maxAgeMatch = cc.match(/max-age=(\d+)/i);
+  const ttlMs = maxAgeMatch ? Math.max(60, Number(maxAgeMatch[1])) * 1000 : 3600 * 1000;
+  cachedGoogleCerts = { certs, expiresAt: now + ttlMs };
+  return certs;
+}
+
+interface VerifiedFirebaseToken {
+  uid: string;
+  email: string;
+  emailVerified: boolean;
+}
+
+function base64UrlToBuffer(segment: string): Buffer {
+  const normalized = segment.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  return Buffer.from(padded, 'base64');
+}
+
+async function verifyFirebaseIdToken(authHeader: string | undefined): Promise<VerifiedFirebaseToken> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    throw new Error('MISSING_TOKEN');
+  }
+  const token = authHeader.slice(7).trim();
+  const parts = token.split('.');
+  if (parts.length !== 3) {
+    throw new Error('INVALID_TOKEN');
+  }
+  const projectId = resolveFirebaseProjectId();
+  if (!projectId) {
+    throw new Error('SERVER_AUTH_UNCONFIGURED');
+  }
+
+  const header = JSON.parse(base64UrlToBuffer(parts[0]).toString('utf8')) as {
+    alg?: string;
+    kid?: string;
+  };
+  if (header.alg !== 'RS256' || !header.kid) {
+    throw new Error('INVALID_TOKEN');
+  }
+
+  const certs = await getGooglePublicCerts();
+  const cert = certs[header.kid];
+  if (!cert) {
+    throw new Error('INVALID_TOKEN');
+  }
+
+  const signedContent = Buffer.from(`${parts[0]}.${parts[1]}`, 'utf8');
+  const signature = base64UrlToBuffer(parts[2]);
+  const signatureValid = crypto.verify('RSA-SHA256', signedContent, cert, signature);
+  if (!signatureValid) {
+    throw new Error('INVALID_TOKEN');
+  }
+
+  const payload = JSON.parse(base64UrlToBuffer(parts[1]).toString('utf8')) as {
+    iss?: string;
+    aud?: string;
+    sub?: string;
+    exp?: number;
+    iat?: number;
+    email?: string;
+    email_verified?: boolean;
+  };
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    payload.iss !== `https://securetoken.google.com/${projectId}` ||
+    payload.aud !== projectId ||
+    typeof payload.sub !== 'string' ||
+    !payload.sub ||
+    payload.sub.length > 128 ||
+    typeof payload.exp !== 'number' ||
+    payload.exp <= nowSec ||
+    typeof payload.iat !== 'number' ||
+    payload.iat > nowSec + 60
+  ) {
+    throw new Error('INVALID_TOKEN');
+  }
+
+  if (payload.email_verified !== true || typeof payload.email !== 'string') {
+    throw new Error('EMAIL_UNVERIFIED');
+  }
+
+  return {
+    uid: payload.sub,
+    email: payload.email.toLowerCase(),
+    emailVerified: true,
+  };
+}
+
+type AuthenticatedRequest = RawBodyRequest & { authUser?: VerifiedFirebaseToken };
+
+async function requireVerifiedAuth(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  try {
+    req.authUser = await verifyFirebaseIdToken(req.header('authorization'));
+    next();
+  } catch (err) {
+    const code = err instanceof Error ? err.message : 'INVALID_TOKEN';
+    if (code === 'EMAIL_UNVERIFIED') {
+      res.status(403).json({ error: 'A verified email account is required.' });
+      return;
+    }
+    if (code === 'SERVER_AUTH_UNCONFIGURED') {
+      res.status(503).json({ error: 'Server authentication verifier is not configured.' });
+      return;
+    }
+    res.status(401).json({ error: 'Valid Firebase authentication token required.' });
+  }
+}
+
+const apiRateBuckets = new Map<string, { count: number; resetAt: number }>();
+const API_RATE_WINDOW_MS = 60 * 1000;
+const API_RATE_MAX = 120;
+
+function apiRateLimiter(req: Request, res: Response, next: NextFunction): void {
+  const key = req.ip || 'unknown';
+  const now = Date.now();
+  const entry = apiRateBuckets.get(key);
+  if (!entry || now >= entry.resetAt) {
+    apiRateBuckets.set(key, { count: 1, resetAt: now + API_RATE_WINDOW_MS });
+    next();
+    return;
+  }
+  if (entry.count >= API_RATE_MAX) {
+    res.status(429).json({ error: 'Too many API requests. Please try again shortly.' });
+    return;
+  }
+  entry.count += 1;
+  next();
+}
+
 async function createServer() {
   const app = express();
   app.disable('x-powered-by');
@@ -181,8 +351,12 @@ async function createServer() {
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
     next();
   });
+
+  app.use('/api', apiRateLimiter);
 
   // Preserve raw bytes exclusively for cryptographic webhook verification
   app.use(
@@ -200,6 +374,68 @@ async function createServer() {
       providers: getProviderReadiness(),
       serverVerificationActive: true,
       cardStorageAllowed: false,
+    });
+  });
+
+  // Server-side authoritative financial calculation & validation endpoint (verified auth required, no raw card fields, no DB writes)
+  app.post('/api/finance/validate-calculation', requireVerifiedAuth, (req: Request, res: Response) => {
+    if (hasForbiddenCardField(req.body)) {
+      res.status(400).json({
+        valid: false,
+        errors: ['Raw card details are strictly forbidden.'],
+      });
+      return;
+    }
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const action = String(body.action || '').toLowerCase();
+
+    if (action === 'invoice' || action === 'quotation') {
+      const result = calculateInvoiceTotals({
+        subtotal: Number(body.subtotal ?? 0),
+        lineItems: Array.isArray(body.lineItems) ? body.lineItems : undefined,
+        serviceChargeRatePercent: Number(body.serviceChargeRatePercent ?? 0),
+        taxRatePercent: Number(body.taxRatePercent ?? 0),
+        advancePaid: Number(body.advancePaid ?? 0),
+        currency: String(body.currency || 'NPR') as 'NPR',
+      });
+      res.status(result.valid ? 200 : 400).json(result);
+      return;
+    }
+
+    if (action === 'payment') {
+      const result = validatePaymentInput({
+        amount: Number(body.amount),
+        quotedAmount: body.quotedAmount !== undefined ? Number(body.quotedAmount) : undefined,
+        currency: body.currency,
+        method: body.method,
+        transactionRef: String(body.transactionRef || ''),
+        customerEmail: String(body.customerEmail || ''),
+        bookingReference: String(body.bookingReference || ''),
+      });
+      res.status(result.valid ? 200 : 400).json(result);
+      return;
+    }
+
+    if (action === 'refund') {
+      const payment =
+        body.payment && typeof body.payment === 'object'
+          ? (body.payment as { id: string; amount: number; currency: 'NPR'; status: 'verified_paid' })
+          : null;
+      const existingRefunds = Array.isArray(body.existingRefunds) ? body.existingRefunds : [];
+      const result = validateRefundRequest({
+        amount: Number(body.amount),
+        currency: body.currency,
+        payment,
+        existingRefunds,
+      });
+      res.status(result.valid ? 200 : 400).json(result);
+      return;
+    }
+
+    res.status(400).json({
+      valid: false,
+      errors: ['Unsupported validation action. Expected invoice, quotation, payment, or refund.'],
     });
   });
 
@@ -258,8 +494,8 @@ async function createServer() {
     });
   });
 
-  // Fail-closed server-side payment status verification endpoint
-  app.post('/api/payments/verify/:provider', (req: Request, res: Response) => {
+  // Fail-closed server-side payment status verification endpoint (verified auth required)
+  app.post('/api/payments/verify/:provider', requireVerifiedAuth, (req: Request, res: Response) => {
     const provider = String(req.params.provider || '').toLowerCase();
     if (!ALLOWED_PROVIDERS.has(provider)) {
       res.status(400).json({ error: 'Unsupported payment provider.' });
@@ -336,6 +572,48 @@ async function createServer() {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
+  const subpathBase = '/nepal-himalayan-journeys-app';
+
+  const resolveRequestOrigin = (req: Request): string => {
+    const proto = String(req.header('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    const host = String(req.header('x-forwarded-host') || req.get('host') || '').split(',')[0].trim();
+    return host ? `${proto}://${host}` : '';
+  };
+
+  const serveRobots = (prefix: string) => (req: Request, res: Response) => {
+    const origin = resolveRequestOrigin(req);
+    const sitemapUrl = origin ? `${origin}${prefix}/sitemap.xml` : `${prefix}/sitemap.xml`;
+    res.type('text/plain; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin/\n\nSitemap: ${sitemapUrl}\n`);
+  };
+
+  const serveSitemap = (prefix: string) => (req: Request, res: Response) => {
+    const distSitemap = path.resolve(__dirname, 'dist', 'sitemap.xml');
+    const pubSitemap = path.resolve(__dirname, 'public', 'sitemap.xml');
+    const sourcePath = fs.existsSync(distSitemap) ? distSitemap : pubSitemap;
+    if (!fs.existsSync(sourcePath)) {
+      res.status(404).type('text/plain').send('Sitemap not found');
+      return;
+    }
+    const origin = resolveRequestOrigin(req);
+    const rawXml = fs.readFileSync(sourcePath, 'utf8');
+    const resolvedXml = origin
+      ? rawXml.replace(/<loc>(\/[^<]*)<\/loc>/g, (_m, p: string) => {
+          const cleanPath = p === '/' ? (prefix ? `${prefix}/` : '/') : `${prefix}${p}`;
+          return `<loc>${origin}${cleanPath}</loc>`;
+        })
+      : rawXml;
+    res.type('application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.send(resolvedXml);
+  };
+
+  app.get('/robots.txt', serveRobots(''));
+  app.get(`${subpathBase}/robots.txt`, serveRobots(subpathBase));
+  app.get('/sitemap.xml', serveSitemap(''));
+  app.get(`${subpathBase}/sitemap.xml`, serveSitemap(subpathBase));
+
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -346,9 +624,12 @@ async function createServer() {
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    const subpathBase = '/nepal-himalayan-journeys-app';
     if (fs.existsSync(distPath)) {
       const assetsStatic = express.static(path.join(distPath, 'assets'), {
+        maxAge: '30d',
+        immutable: true,
+      });
+      const imagesStatic = express.static(path.join(distPath, 'src', 'assets', 'images'), {
         maxAge: '30d',
         immutable: true,
       });
@@ -357,6 +638,8 @@ async function createServer() {
       });
       app.use(`${subpathBase}/assets`, assetsStatic);
       app.use('/assets', assetsStatic);
+      app.use(`${subpathBase}/src/assets/images`, imagesStatic);
+      app.use('/src/assets/images', imagesStatic);
       app.use(subpathBase, rootStatic);
       app.use(rootStatic);
       app.get('*', (_req: Request, res: Response) => {

@@ -105,17 +105,23 @@ export function Footer() {
                     onChange={(e) => setSubEmail(e.target.value)}
                     placeholder={t('footer.newsletter.placeholder')}
                     aria-label={t('footer.newsletter.ariaEmail')}
-                    className="flex-1 bg-white/10 text-white placeholder:text-white/55 border border-white/25 px-4 py-3 text-sm focus:border-white focus:outline-none"
+                    aria-invalid={Boolean(subError)}
+                    aria-describedby={subError ? 'footer-newsletter-error' : undefined}
+                    className="flex-1 min-h-[44px] bg-white/10 text-white placeholder:text-white/55 border border-white/25 px-4 py-3 text-sm focus:border-white focus:outline-none focus-visible:outline-white"
                   />
                   <button
                     type="submit"
                     disabled={subBusy}
-                    className="px-6 py-3 text-sm font-medium bg-white text-[#1A3C2F] hover:bg-[#F5F2EC] disabled:opacity-60 transition-colors shrink-0 cursor-pointer"
+                    className="min-h-[44px] px-6 py-3 text-sm font-medium whitespace-nowrap bg-white text-[#1A3C2F] hover:bg-[#F5F2EC] disabled:opacity-60 transition-colors shrink-0 cursor-pointer focus-visible:outline-white"
                   >
                     {subBusy ? t('footer.newsletter.submitting') : t('footer.newsletter.submit')}
                   </button>
                 </div>
-                {subError && <p className="text-xs text-[#FCA5A5]">{subError}</p>}
+                {subError && (
+                  <p id="footer-newsletter-error" role="alert" className="text-xs text-[#FCA5A5]">
+                    {subError}
+                  </p>
+                )}
               </form>
             )}
           </div>
@@ -149,24 +155,24 @@ export function Footer() {
               <p>{settings.officeHours}</p>
             </div>
 
-            <div className="flex items-center flex-wrap gap-3 pt-2" aria-label={t('footer.ariaSocial')}>
+            <div className="flex items-center flex-wrap gap-2.5 pt-2" aria-label={t('footer.ariaSocial')}>
               {(!settings.socialInstagram || isSafeHttpOrRelativeUrl(settings.socialInstagram)) && (
-                <a href={settings.socialInstagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.instagram')} className="p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
-                  <Instagram className="w-4 h-4" />
+                <a href={settings.socialInstagram || 'https://instagram.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.instagram')} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
+                  <Instagram className="w-4 h-4" aria-hidden="true" />
                 </a>
               )}
               {(!settings.socialFacebook || isSafeHttpOrRelativeUrl(settings.socialFacebook)) && (
-                <a href={settings.socialFacebook || 'https://facebook.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.facebook')} className="p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
-                  <Facebook className="w-4 h-4" />
+                <a href={settings.socialFacebook || 'https://facebook.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.facebook')} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
+                  <Facebook className="w-4 h-4" aria-hidden="true" />
                 </a>
               )}
               {(!settings.socialYoutube || isSafeHttpOrRelativeUrl(settings.socialYoutube)) && (
-                <a href={settings.socialYoutube || 'https://youtube.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.youtube')} className="p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
-                  <Youtube className="w-4 h-4" />
+                <a href={settings.socialYoutube || 'https://youtube.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.youtube')} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
+                  <Youtube className="w-4 h-4" aria-hidden="true" />
                 </a>
               )}
               {(!settings.socialTiktok || isSafeHttpOrRelativeUrl(settings.socialTiktok)) && (
-                <a href={settings.socialTiktok || 'https://www.tiktok.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.tiktok')} className="px-2.5 py-2 border border-white/20 text-[11px] font-medium text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
+                <a href={settings.socialTiktok || 'https://www.tiktok.com'} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.tiktok')} className="min-h-[40px] inline-flex items-center justify-center px-3 py-2 border border-white/20 text-[11px] font-medium whitespace-nowrap text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
                   {t('footer.social.tiktok')}
                 </a>
               )}
@@ -174,23 +180,23 @@ export function Footer() {
                 const waUrl = buildWhatsAppUrl(settings.whatsapp, `Namaste ${settings.companyName}, I would like help planning a trip to Nepal.`);
                 if (!waUrl) return null;
                 return (
-                  <a href={waUrl} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.whatsapp')} className="p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
-                    <MessageCircle className="w-4 h-4" />
+                  <a href={waUrl} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.whatsapp')} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
+                    <MessageCircle className="w-4 h-4" aria-hidden="true" />
                   </a>
                 );
               })()}
               {settings.socialLinkedin && isSafeHttpOrRelativeUrl(settings.socialLinkedin) && (
-                <a href={settings.socialLinkedin} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.linkedin')} className="px-2.5 py-2 border border-white/20 text-[11px] font-medium text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
+                <a href={settings.socialLinkedin} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.linkedin')} className="min-h-[40px] inline-flex items-center justify-center px-3 py-2 border border-white/20 text-[11px] font-medium whitespace-nowrap text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
                   {t('footer.social.linkedin')}
                 </a>
               )}
               {settings.socialTripadvisor && isSafeHttpOrRelativeUrl(settings.socialTripadvisor) && (
-                <a href={settings.socialTripadvisor} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.tripadvisor')} className="px-2.5 py-2 border border-white/20 text-[11px] font-medium text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
+                <a href={settings.socialTripadvisor} target="_blank" rel="noopener noreferrer" aria-label={t('footer.social.tripadvisor')} className="min-h-[40px] inline-flex items-center justify-center px-3 py-2 border border-white/20 text-[11px] font-medium whitespace-nowrap text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
                   {t('footer.social.tripadvisor')}
                 </a>
               )}
-              <Link to="/contact" aria-label={t('footer.social.website')} className="p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors">
-                <Globe className="w-4 h-4" />
+              <Link to="/contact" aria-label={t('footer.social.website')} className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-2 border border-white/20 text-[#F5F2EC]/80 hover:text-white hover:border-white/50 transition-colors focus-visible:outline-white">
+                <Globe className="w-4 h-4" aria-hidden="true" />
               </Link>
             </div>
 

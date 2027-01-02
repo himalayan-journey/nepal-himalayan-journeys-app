@@ -1,8 +1,13 @@
 import React, { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getStatusAccentClass, normalizeBookingStatus } from '../lib/bookingUtils';
 import { canAccessAdminModule } from '../lib/adminRbac';
+import {
+  findPackageDuplicatesAndConflicts,
+  validateMasterCatalog,
+} from '../lib/masterDataRepository';
+import { AdminStatCard, toAdminDate } from './admin/AdminSharedPrimitives';
 import {
   AdminModule,
   AdminRole,
@@ -32,22 +37,6 @@ interface AdminOverviewTabProps {
   onNavigate: (mod: AdminModule) => void;
 }
 
-function toDateObj(val: unknown): Date | null {
-  if (!val) return null;
-  if (val instanceof Date) return val;
-  if (typeof val === 'object' && val !== null && 'toDate' in val && typeof (val as { toDate: () => Date }).toDate === 'function') {
-    return (val as { toDate: () => Date }).toDate();
-  }
-  if (typeof val === 'object' && val !== null && 'seconds' in val && typeof (val as { seconds: number }).seconds === 'number') {
-    return new Date((val as { seconds: number }).seconds * 1000);
-  }
-  if (typeof val === 'string' || typeof val === 'number') {
-    const d = new Date(val);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-  return null;
-}
-
 export function AdminOverviewTab({
   packages,
   destinations,
@@ -62,7 +51,24 @@ export function AdminOverviewTab({
   assignedModules,
   onNavigate,
 }: AdminOverviewTabProps) {
-  const { t } = useApp();
+  const { masterData, t } = useApp();
+
+  const dataHealth = useMemo(() => {
+    const issues = validateMasterCatalog(masterData);
+    const duplicates = findPackageDuplicatesAndConflicts(packages);
+    const errors = issues.filter((i) => i.severity === 'error').length;
+    const unverifiedPrices = issues.filter((i) => i.field === 'priceVerified').length;
+    const itineraryGaps = issues.filter((i) => i.field === 'itinerary').length;
+    const duplicateCount = duplicates.length;
+    return {
+      totalIssues: issues.length,
+      errors,
+      unverifiedPrices,
+      itineraryGaps,
+      duplicateCount,
+      duplicates,
+    };
+  }, [masterData, packages]);
 
   const metrics = useMemo(() => {
     const activePackages = packages.filter((p) => !p.archived);
@@ -141,7 +147,7 @@ export function AdminOverviewTab({
       buckets.push({ key, label, count: 0 });
     }
     inquiries.forEach((inq) => {
-      const d = toDateObj(inq.createdAt) ?? (inq.travelDate ? toDateObj(inq.travelDate) : null);
+      const d = toAdminDate(inq.createdAt) ?? (inq.travelDate ? toAdminDate(inq.travelDate) : null);
       if (!d) return;
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const target = buckets.find((b) => b.key === key);
@@ -154,8 +160,8 @@ export function AdminOverviewTab({
   const recentInquiries = useMemo(() => {
     return [...inquiries]
       .sort((a, b) => {
-        const ta = toDateObj(a.createdAt)?.getTime() ?? 0;
-        const tb = toDateObj(b.createdAt)?.getTime() ?? 0;
+        const ta = toAdminDate(a.createdAt)?.getTime() ?? 0;
+        const tb = toAdminDate(b.createdAt)?.getTime() ?? 0;
         return tb - ta;
       })
       .slice(0, 8);
@@ -184,12 +190,71 @@ export function AdminOverviewTab({
       {/* 9 Live KPI Summary Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
         {kpiCards.map((card) => (
-          <div key={card.label} className="bg-[#F5F2EC] border border-[#1C201E]/10 p-5">
-            <p className="text-xs text-[#5A625D] font-medium">{card.label}</p>
-            <p className={`font-display text-3xl mt-1.5 tabular-nums ${card.accent}`}>{card.value}</p>
-          </div>
+          <AdminStatCard
+            key={card.label}
+            label={card.label}
+            value={card.value}
+            accentClass={card.accent}
+          />
         ))}
       </div>
+
+      {/* Master Data Health & Reconciliation Status (Read-Only) */}
+      <section className="bg-white border border-[#1C201E]/10 p-5 sm:p-6 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {dataHealth.errors > 0 || dataHealth.duplicateCount > 0 ? (
+              <AlertTriangle className="w-4 h-4 text-[#B45309] shrink-0" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-[#1A3C2F] shrink-0" aria-hidden="true" />
+            )}
+            <h2 className="font-display text-lg text-[#1A3C2F]">Master Data Health</h2>
+          </div>
+          {canSee('packages') && (
+            <button
+              type="button"
+              onClick={() => onNavigate('packages')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#1E4D6B] hover:text-[#1A3C2F] cursor-pointer"
+            >
+              <span>Review Packages</span>
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+          <div className="bg-[#F5F2EC] border border-[#1C201E]/8 p-3">
+            <p className="text-[#5A625D]">Duplicate / Conflict Alerts</p>
+            <p className={`text-lg font-semibold tabular-nums mt-0.5 ${dataHealth.duplicateCount > 0 ? 'text-[#991B1B]' : 'text-[#1A3C2F]'}`}>
+              {dataHealth.duplicateCount}
+            </p>
+          </div>
+          <div className="bg-[#F5F2EC] border border-[#1C201E]/8 p-3">
+            <p className="text-[#5A625D]">Validation Errors</p>
+            <p className={`text-lg font-semibold tabular-nums mt-0.5 ${dataHealth.errors > 0 ? 'text-[#991B1B]' : 'text-[#1A3C2F]'}`}>
+              {dataHealth.errors}
+            </p>
+          </div>
+          <div className="bg-[#F5F2EC] border border-[#1C201E]/8 p-3">
+            <p className="text-[#5A625D]">Unverified Package Prices</p>
+            <p className="text-lg font-semibold tabular-nums mt-0.5 text-[#B45309]">
+              {dataHealth.unverifiedPrices}
+            </p>
+          </div>
+          <div className="bg-[#F5F2EC] border border-[#1C201E]/8 p-3">
+            <p className="text-[#5A625D]">Itinerary Day Mismatches</p>
+            <p className="text-lg font-semibold tabular-nums mt-0.5 text-[#1E4D6B]">
+              {dataHealth.itineraryGaps}
+            </p>
+          </div>
+        </div>
+        {dataHealth.duplicates.length > 0 && (
+          <ul className="text-xs text-[#991B1B] space-y-1 pt-1 list-disc pl-4">
+            {dataHealth.duplicates.slice(0, 3).map((d) => (
+              <li key={`${d.type}-${d.key}`}>{d.message}</li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Charts Row */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -308,7 +373,7 @@ export function AdminOverviewTab({
               <tbody className="divide-y divide-[#1C201E]/8">
                 {recentInquiries.map((inq) => {
                   const norm = normalizeBookingStatus(inq.status);
-                  const d = toDateObj(inq.createdAt);
+                  const d = toAdminDate(inq.createdAt);
                   return (
                     <tr key={inq.id} className="hover:bg-[#F5F2EC]/50">
                       <td className="py-3 pr-4 font-mono text-xs text-[#1E4D6B] whitespace-nowrap">

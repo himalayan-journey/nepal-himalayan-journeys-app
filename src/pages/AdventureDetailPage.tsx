@@ -1,16 +1,17 @@
 import React, { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Check, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, Check } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { formatIndicativePrice } from '../lib/currency';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SafeImage } from '../components/SafeImage';
 import { InquiryForm } from '../components/InquiryForm';
+import { EmptyState, LoadingState, SafetyNotice } from '../components/ui/PublicUi';
 
 export function AdventureDetailPage() {
   const { slug } = useParams();
-  const { adventureActivities, currency, settings, t } = useApp();
+  const { adventureActivities, currency, settings, contentLoading, t } = useApp();
   const act = adventureActivities.find((a) => a.slug === slug);
 
   const others = useMemo(
@@ -34,16 +35,30 @@ export function AdventureDetailPage() {
     brandName: settings.companyName,
     canonicalBase: settings.siteCanonicalUrl,
     image: act?.imageUrl || settings.seoDefaultImage,
+    imageAlt: act ? `${act.name} — ${act.location}` : undefined,
+    noIndex: !act && !contentLoading,
     jsonLd: act && origin ? buildBreadcrumbJsonLd(crumbs, origin) : undefined,
   });
 
+  if (!act && contentLoading) {
+    return (
+      <main>
+        <LoadingState label={t('common.loading')} />
+      </main>
+    );
+  }
+
   if (!act) {
     return (
-      <main className="max-w-4xl mx-auto px-6 py-24 text-center space-y-4">
-        <h1 className="font-display text-3xl text-[#1A3C2F]">{t('adventure.detail.notFound')}</h1>
-        <Link to="/adventure" className="text-sm text-[#1E4D6B] underline underline-offset-4">
-          {t('adventure.detail.backAll')}
-        </Link>
+      <main className="max-w-4xl mx-auto px-6 sm:px-8 py-20">
+        <EmptyState
+          title={t('adventure.detail.notFound')}
+          action={
+            <Link to="/adventure" className="nhj-btn-primary text-sm">
+              {t('adventure.detail.backAll')}
+            </Link>
+          }
+        />
       </main>
     );
   }
@@ -89,15 +104,10 @@ export function AdventureDetailPage() {
       <section className="max-w-7xl mx-auto px-6 sm:px-8 py-14 grid grid-cols-1 lg:grid-cols-12 gap-12">
         <div className="lg:col-span-8 space-y-10">
           {/* Safety Disclaimer */}
-          <div className="bg-[#F5F2EC] border border-[#1C201E]/12 p-5 flex items-start gap-3.5">
-            <ShieldAlert className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="space-y-1 text-sm">
-              <p className="font-semibold text-[#1A3C2F]">{t('adventure.disclaimerTitle')}</p>
-              <p className="text-[#5A625D] leading-relaxed">
-                {act.safetyDisclaimer || t('adventure.disclaimerBody')}
-              </p>
-            </div>
-          </div>
+          <SafetyNotice
+            title={t('adventure.disclaimerTitle')}
+            body={act.safetyDisclaimer || t('adventure.disclaimerBody')}
+          />
 
           {/* Overview */}
           <div>
@@ -174,7 +184,7 @@ export function AdventureDetailPage() {
               {hasVerifiedPrice ? (
                 <>
                   <p className="font-display text-3xl text-[#1A3C2F] tabular-nums">
-                    {formatIndicativePrice(act.indicativePriceNpr, currency)}
+                    {formatIndicativePrice(act.indicativePriceNpr, currency, act.priceCurrency || 'NPR')}
                   </p>
                   <p className="text-xs text-[#5A625D] mt-2 leading-relaxed">
                     {act.priceNote || t('packages.detail.defaultPriceNote')}

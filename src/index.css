@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 @theme {
   --font-display: "Fraunces", "Noto Serif Devanagari", Georgia, serif;
@@ -12,16 +11,35 @@
   --color-himalaya: #1E4D6B;
   --color-himalaya-soft: #2B6A92;
   --color-sand: #F5F2EC;
+  --color-sand-soft: #FAF8F4;
   --color-sand-deep: #EAE4D9;
   --color-charcoal: #1C201E;
   --color-muted: #5A625D;
+  --color-success: #15803D;
+  --color-warning: #9A6B1A;
+  --color-danger: #991B1B;
+  --color-danger-bg: #FEF2F2;
+  --color-gold: #C49A45;
+}
+
+:root {
+  --nhj-forest: #1A3C2F;
+  --nhj-forest-deep: #122920;
+  --nhj-himalaya: #1E4D6B;
+  --nhj-sand: #F5F2EC;
+  --nhj-sand-soft: #FAF8F4;
+  --nhj-sand-deep: #EAE4D9;
+  --nhj-ink: #1C201E;
+  --nhj-muted: #5A625D;
+  --nhj-border: rgba(28, 32, 30, 0.12);
+  --nhj-border-strong: rgba(28, 32, 30, 0.2);
 }
 
 @layer base {
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
-    color: #1C201E;
+    color: var(--nhj-ink);
     background-color: #FFFFFF;
   }
 
@@ -32,6 +50,37 @@
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--nhj-forest);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .skip-link {
+    @apply sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:bg-[#1A3C2F] focus:text-white focus:shadow-lg;
+  }
+
+  .nhj-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 text-sm font-medium whitespace-nowrap bg-[#1A3C2F] text-white hover:bg-[#122920] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer;
+  }
+
+  .nhj-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 min-h-[42px] px-5 py-2.5 text-sm font-medium whitespace-nowrap border border-[#1A3C2F] text-[#1A3C2F] bg-white hover:bg-[#F5F2EC] disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer;
+  }
+
+  .nhj-input {
+    @apply w-full min-h-[42px] border border-[#1C201E]/20 bg-white px-4 py-2.5 text-sm text-[#1C201E] placeholder:text-[#5A625D]/70 focus:border-[#1A3C2F] focus:outline-none disabled:bg-[#FAF8F4] disabled:opacity-70;
+  }
+
+  .nhj-select {
+    @apply w-full min-h-[42px] border border-[#1C201E]/20 bg-white px-3.5 py-2.5 text-sm text-[#1C201E] focus:border-[#1A3C2F] focus:outline-none disabled:bg-[#FAF8F4] disabled:opacity-70;
+  }
+
+  .nhj-card {
+    @apply bg-white border border-[#1C201E]/10 transition-colors hover:border-[#1A3C2F]/35;
   }
 }
 

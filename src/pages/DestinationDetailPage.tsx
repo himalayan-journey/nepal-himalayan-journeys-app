@@ -2,20 +2,41 @@ import React, { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, ChevronDown, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildCanonicalUrl,
+  buildFaqPageJsonLd,
+  buildTouristDestinationJsonLd,
+  resolveCanonicalOrigin,
+  usePageSeo,
+} from '../lib/seo';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SafeImage } from '../components/SafeImage';
 import { PackageCard } from '../components/PackageCard';
-import { RouteMap } from '../components/RouteMap';
+import { LazyRouteMap } from '../components/LazyRouteMap';
+import { EmptyState, LoadingState } from '../components/ui/PublicUi';
 
 export function DestinationDetailPage() {
   const { slug } = useParams();
-  const { destinations, packages, settings, t } = useApp();
-  const dest = destinations.find((d) => d.slug === slug);
+  const { settings, masterRepo, contentLoading, t } = useApp();
+  const dest = slug ? masterRepo.getDestinationBySlug(slug) : undefined;
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [lightboxImg, setLightboxImg] = useState<string | null>(null);
 
-  const origin = (settings.siteCanonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
+  const matchedPackages = useMemo(
+    () => (dest ? masterRepo.getRelatedPackagesForDestination(dest) : []),
+    [masterRepo, dest],
+  );
+  const relatedTourPackages = useMemo(
+    () => matchedPackages.filter((p) => p.category !== 'trekking'),
+    [matchedPackages],
+  );
+  const relatedTrekkingPackages = useMemo(
+    () => matchedPackages.filter((p) => p.category === 'trekking'),
+    [matchedPackages],
+  );
+
+  const origin = resolveCanonicalOrigin(settings.siteCanonicalUrl);
   const crumbs = useMemo(
     () => [
       { label: t('breadcrumbs.home'), to: '/' },
@@ -25,78 +46,73 @@ export function DestinationDetailPage() {
     [dest, t],
   );
 
+  const mapPoints = useMemo(() => {
+    if (!dest || typeof dest.lat !== 'number' || typeof dest.lng !== 'number') return [];
+    return [
+      {
+        name: dest.name,
+        lat: dest.lat,
+        lng: dest.lng,
+        elevationM: dest.elevationM ?? 1400,
+        note: dest.region,
+      },
+    ];
+  }, [dest]);
+
+  const jsonLd = useMemo(() => {
+    if (!dest || !origin) return undefined;
+    const destUrl = buildCanonicalUrl(origin, `/destinations/${dest.slug}`);
+    const schemas: Record<string, unknown>[] = [
+      buildTouristDestinationJsonLd(dest, origin, destUrl),
+      buildBreadcrumbJsonLd(crumbs, origin),
+    ];
+    const faqSchema = dest.faqs?.length ? buildFaqPageJsonLd(dest.faqs) : undefined;
+    if (faqSchema) schemas.push(faqSchema);
+    return schemas;
+  }, [dest, origin, crumbs]);
+
   usePageSeo({
     title: dest?.seoTitle || (dest ? dest.name : t('meta.destinationNotFound.title')),
     description: dest?.seoDescription || dest?.summary || t('meta.destinationNotFound.description'),
     brandName: settings.companyName,
     canonicalBase: settings.siteCanonicalUrl,
     image: dest?.imageUrl || settings.seoDefaultImage,
-    jsonLd: dest && origin ? buildBreadcrumbJsonLd(crumbs, origin) : undefined,
+    imageAlt: dest ? `${dest.name} — ${dest.region}` : undefined,
+    noIndex: !dest && !contentLoading,
+    jsonLd,
   });
 
-  if (!dest) {
+  React.useEffect(() => {
+    if (!lightboxImg) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxImg(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxImg]);
+
+  if (!dest && contentLoading) {
     return (
-      <main className="max-w-4xl mx-auto px-6 py-24 text-center space-y-4">
-        <h1 className="font-display text-3xl text-[#1A3C2F]">{t('destinations.detail.notFound')}</h1>
-        <Link to="/destinations" className="text-sm text-[#1E4D6B] underline underline-offset-4">
-          {t('destinations.detail.backAll')}
-        </Link>
+      <main>
+        <LoadingState label={t('common.loading')} />
       </main>
     );
   }
 
-  const matchedPackages = useMemo(() => {
-    return packages.filter((p) => {
-      const titleLower = p.title.toLowerCase();
-      const isGeneric =
-        titleLower.includes('tailor-made') ||
-        titleLower.includes('custom') ||
-        titleLower.includes('private nepal journey');
-      if (isGeneric) {
-        return p.destinationSlug === dest.slug || (dest.relatedPackageSlugs ?? []).includes(p.slug);
-      }
-
-      // 1. Strict explicit mapping via relatedPackageSlugs, relatedDestinationSlugs, or destinationSlug
-      const isExplicitlyLinked =
-        (dest.relatedPackageSlugs ?? []).includes(p.slug) ||
-        (p.relatedDestinationSlugs ?? []).includes(dest.slug) ||
-        p.destinationSlug === dest.slug;
-
-      if (isExplicitlyLinked) return true;
-
-      // 2. Strict route point matching (e.g. package routePoints include this destination)
-      const destName = dest.name.toLowerCase();
-      const isGenericDest = destName === 'nepal' || destName === 'all nepal';
-      if (!isGenericDest) {
-        const routeMatch = (p.routePoints ?? []).some((rp) => {
-          const rpName = rp.name.toLowerCase();
-          return rpName === destName || (rpName.length >= 5 && (rpName.includes(destName) || destName.includes(rpName)));
-        });
-        if (routeMatch) return true;
-      }
-
-      // 3. Fallback for broader region destinations (only if destination does NOT have any explicit relatedPackageSlugs specified)
-      if (!dest.relatedPackageSlugs || dest.relatedPackageSlugs.length === 0) {
-        const regionMatch =
-          p.region.toLowerCase() === dest.region.toLowerCase() ||
-          (Boolean(p.trekkingRegionGroup) &&
-            Boolean(dest.regionGroup) &&
-            p.trekkingRegionGroup!.toLowerCase() === dest.regionGroup!.toLowerCase());
-        if (regionMatch) return true;
-      }
-
-      return false;
-    });
-  }, [packages, dest]);
-
-  const relatedTourPackages = useMemo(
-    () => matchedPackages.filter((p) => p.category !== 'trekking'),
-    [matchedPackages],
-  );
-  const relatedTrekkingPackages = useMemo(
-    () => matchedPackages.filter((p) => p.category === 'trekking'),
-    [matchedPackages],
-  );
+  if (!dest) {
+    return (
+      <main className="max-w-4xl mx-auto px-6 sm:px-8 py-20">
+        <EmptyState
+          title={t('destinations.detail.notFound')}
+          action={
+            <Link to="/destinations" className="nhj-btn-primary text-sm">
+              {t('destinations.detail.backAll')}
+            </Link>
+          }
+        />
+      </main>
+    );
+  }
 
   const getGridClass = (count: number) => {
     if (count === 2) return 'grid grid-cols-1 md:grid-cols-2 gap-7';
@@ -261,23 +277,12 @@ export function DestinationDetailPage() {
           </div>
 
           {/* 18. Interactive Map */}
-          {typeof dest.lat === 'number' && typeof dest.lng === 'number' && (
+          {mapPoints.length > 0 && (
             <div className="space-y-3">
               <h2 className="font-display text-2xl text-[#1A3C2F]">
                 {t('destinations.detail.interactiveMap')}
               </h2>
-              <RouteMap
-                points={[
-                  {
-                    name: dest.name,
-                    lat: dest.lat,
-                    lng: dest.lng,
-                    elevationM: dest.elevationM ?? 1400,
-                    note: dest.region,
-                  },
-                ]}
-                heightClass="h-[340px]"
-              />
+              <LazyRouteMap points={mapPoints} heightClass="h-[340px]" />
             </div>
           )}
 
@@ -439,17 +444,18 @@ export function DestinationDetailPage() {
         <div
           role="dialog"
           aria-modal="true"
+          aria-label={dest.name}
           onClick={() => setLightboxImg(null)}
           className="fixed inset-0 z-50 bg-[#122920]/90 flex items-center justify-center p-4"
         >
-          <div className="relative max-w-4xl w-full">
+          <div className="relative max-w-4xl w-full" onClick={(e) => e.stopPropagation()}>
             <button
               type="button"
               onClick={() => setLightboxImg(null)}
               aria-label={t('common.closeImage')}
-              className="absolute top-3 right-3 p-2 bg-white text-[#1C201E] cursor-pointer"
+              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] flex items-center justify-center p-2 bg-white text-[#1C201E] cursor-pointer"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5" aria-hidden="true" />
             </button>
             <SafeImage
               src={lightboxImg}

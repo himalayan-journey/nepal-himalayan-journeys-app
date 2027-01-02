@@ -1,5 +1,6 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { useApp } from '../context/AppContext';
 import { RoutePoint } from '../types';
 
@@ -12,9 +13,14 @@ export function RouteMap({ points, heightClass = 'h-[360px]' }: RouteMapProps) {
   const { t } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tRef = useRef(t);
+  tRef.current = t;
+
+  const pointsSignature = useMemo(() => JSON.stringify(points), [points]);
 
   useEffect(() => {
-    if (!containerRef.current || points.length === 0) return;
+    const parsedPoints = points;
+    if (!containerRef.current || parsedPoints.length === 0) return;
 
     if (mapRef.current) {
       mapRef.current.remove();
@@ -56,7 +62,7 @@ export function RouteMap({ points, heightClass = 'h-[360px]' }: RouteMapProps) {
       const title = document.createElement('strong');
       title.textContent = `${idx + 1}. ${point.name}`;
       const meta = document.createElement('div');
-      const elevLabel = t('routeMap.popupElevation', { value: point.elevationM.toLocaleString() });
+      const elevLabel = tRef.current('routeMap.popupElevation', { value: point.elevationM.toLocaleString() });
       meta.textContent = `${elevLabel}${point.note ? ` · ${point.note}` : ''}`;
       meta.style.marginTop = '4px';
       meta.style.color = '#5A625D';
@@ -75,7 +81,7 @@ export function RouteMap({ points, heightClass = 'h-[360px]' }: RouteMapProps) {
       map.remove();
       mapRef.current = null;
     };
-  }, [points, t]);
+  }, [pointsSignature]);
 
   if (!points || points.length === 0) return null;
 
@@ -101,9 +107,9 @@ export function RouteMap({ points, heightClass = 'h-[360px]' }: RouteMapProps) {
       {points.length > 1 && (
         <div className="bg-[#F5F2EC] p-5 border border-[#1C201E]/8">
           <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-            <h4 className="font-display text-base text-[#1A3C2F]">
+            <h3 className="font-display text-base text-[#1A3C2F]">
               {t('routeMap.elevationProfileTitle')}
-            </h4>
+            </h3>
             <span className="text-xs text-[#5A625D] tabular-nums">
               {t('common.elevationMeters', { value: minEl.toLocaleString() })} –{' '}
               {t('common.elevationMeters', { value: maxEl.toLocaleString() })}

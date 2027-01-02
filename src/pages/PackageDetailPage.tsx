@@ -11,15 +11,21 @@ import {
   ExternalLink,
   Minus,
   Share2,
-  ShieldAlert,
   Star,
   X,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { formatIndicativePrice } from '../lib/currency';
+import { formatIndicativePrice, formatPackagePrice, normalizeCurrencyCode } from '../lib/currency';
 import { exportItineraryToPdf } from '../lib/itineraryPdf';
 import { getPackageCategoryName } from '../data/packageCategories';
-import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
+import {
+  buildBreadcrumbJsonLd,
+  buildCanonicalUrl,
+  buildFaqPageJsonLd,
+  buildTouristTripJsonLd,
+  resolveCanonicalOrigin,
+  usePageSeo,
+} from '../lib/seo';
 import {
   isSafeHttpOrRelativeUrl,
   resolveAssetUrl,
@@ -28,26 +34,24 @@ import {
 import { CurrencyCode } from '../types';
 import { Breadcrumbs } from '../components/Breadcrumbs';
 import { SafeImage } from '../components/SafeImage';
-import { RouteMap } from '../components/RouteMap';
+import { LazyRouteMap } from '../components/LazyRouteMap';
 import { InquiryForm } from '../components/InquiryForm';
 import { PackageCard } from '../components/PackageCard';
 import { ItineraryTimeline } from '../components/ItineraryTimeline';
+import { EmptyState, LoadingState, SafetyNotice } from '../components/ui/PublicUi';
 
 function formatPackageAmount(
   amount: number,
   packageCurrency: string | undefined,
   displayCurrency: CurrencyCode,
 ): string {
-  if (packageCurrency && packageCurrency !== 'NPR') {
-    return `${packageCurrency} ${Math.round(amount).toLocaleString('en-US')}`;
-  }
-  return formatIndicativePrice(amount, displayCurrency);
+  return formatIndicativePrice(amount, displayCurrency, normalizeCurrencyCode(packageCurrency));
 }
 
 export function PackageDetailPage() {
   const { slug } = useParams();
-  const { packages, itineraries, packageCategories, destinations, approvedReviews, currency, settings, t } = useApp();
-  const pkg = packages.find((p) => p.slug === slug);
+  const { packages, itineraries, packageCategories, approvedReviews, currency, settings, masterRepo, contentLoading, t } = useApp();
+  const pkg = slug ? masterRepo.getPackageBySlug(slug) : undefined;
   const [openFaq, setOpenFaq] = useState<number>(0);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [showInquiry, setShowInquiry] = useState(false);
@@ -65,32 +69,13 @@ export function PackageDetailPage() {
 
   const relatedDestinations = useMemo(() => {
     if (!pkg) return [];
-    const slugs = new Set<string>(pkg.relatedDestinationSlugs ?? []);
-    if (pkg.destinationSlug) slugs.add(pkg.destinationSlug);
-    return destinations.filter(
-      (d) =>
-        slugs.has(d.slug) ||
-        d.region.toLowerCase() === pkg.region.toLowerCase() ||
-        (d.regionGroup ?? '').toLowerCase() === (pkg.trekkingRegionGroup ?? '').toLowerCase() ||
-        pkg.title.toLowerCase().includes(d.name.toLowerCase()) ||
-        d.name.toLowerCase().includes(pkg.region.toLowerCase()),
-    );
-  }, [pkg, destinations]);
+    return masterRepo.getRelatedDestinationsForPackage(pkg);
+  }, [pkg, masterRepo]);
 
   const relatedPackages = useMemo(() => {
     if (!pkg) return [];
-    return packages.filter((p) => {
-      if (p.id === pkg.id) return false;
-      return (
-        p.category === pkg.category ||
-        p.tourCategory === pkg.tourCategory ||
-        p.region.toLowerCase() === pkg.region.toLowerCase() ||
-        p.trekkingRegionGroup === pkg.trekkingRegionGroup ||
-        (pkg.relatedDestinationSlugs ?? []).includes(p.destinationSlug ?? '') ||
-        (p.destinationSlug ?? '') === (pkg.destinationSlug ?? '')
-      );
-    });
-  }, [pkg, packages]);
+    return masterRepo.getRelatedPackagesForPackage(pkg);
+  }, [pkg, masterRepo]);
 
   const matchingReviews = useMemo(() => {
     if (!pkg) return [];
@@ -101,7 +86,7 @@ export function PackageDetailPage() {
     });
   }, [pkg, approvedReviews]);
 
-  const origin = (settings.siteCanonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
+  const origin = resolveCanonicalOrigin(settings.siteCanonicalUrl);
   const crumbs = useMemo(
     () => [
       { label: t('breadcrumbs.home'), to: '/' },
@@ -114,6 +99,18 @@ export function PackageDetailPage() {
     [pkg, t],
   );
 
+  const jsonLd = useMemo(() => {
+    if (!pkg || !origin) return undefined;
+    const pkgUrl = buildCanonicalUrl(origin, masterRepo.getPackagePath(pkg));
+    const schemas: Record<string, unknown>[] = [
+      buildTouristTripJsonLd(pkg, settings.companyName, origin, pkgUrl),
+      buildBreadcrumbJsonLd(crumbs, origin),
+    ];
+    const faqSchema = pkg.faqs?.length ? buildFaqPageJsonLd(pkg.faqs) : undefined;
+    if (faqSchema) schemas.push(faqSchema);
+    return schemas;
+  }, [pkg, origin, masterRepo, settings.companyName, crumbs]);
+
   usePageSeo({
     title: pkg ? (pkg.seoTitle || pkg.title) : t('meta.packageNotFound.title'),
     description:
@@ -125,16 +122,41 @@ export function PackageDetailPage() {
     brandName: settings.companyName,
     canonicalBase: settings.siteCanonicalUrl,
     image: pkg?.imageUrl || settings.seoDefaultImage,
-    jsonLd: pkg && origin ? buildBreadcrumbJsonLd(crumbs, origin) : undefined,
+    imageAlt: pkg ? `${pkg.title} — ${pkg.region}` : undefined,
+    noIndex: !pkg && !contentLoading,
+    jsonLd,
   });
+
+  React.useEffect(() => {
+    if (lightboxIdx === null || gallery.length === 0) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxIdx(null);
+      else if (e.key === 'ArrowLeft') setLightboxIdx((prev) => (prev === null ? null : (prev - 1 + gallery.length) % gallery.length));
+      else if (e.key === 'ArrowRight') setLightboxIdx((prev) => (prev === null ? null : (prev + 1) % gallery.length));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIdx, gallery.length]);
+
+  if (!pkg && contentLoading) {
+    return (
+      <main>
+        <LoadingState label={t('common.loading')} />
+      </main>
+    );
+  }
 
   if (!pkg) {
     return (
-      <main className="max-w-4xl mx-auto px-6 py-24 text-center space-y-4">
-        <h1 className="font-display text-3xl text-[#1A3C2F]">{t('packages.detail.notFound')}</h1>
-        <Link to="/tour-packages" className="text-sm text-[#1E4D6B] underline underline-offset-4">
-          {t('packages.detail.browseAll')}
-        </Link>
+      <main className="max-w-4xl mx-auto px-6 sm:px-8 py-20">
+        <EmptyState
+          title={t('packages.detail.notFound')}
+          action={
+            <Link to="/tour-packages" className="nhj-btn-primary text-sm">
+              {t('packages.detail.browseAll')}
+            </Link>
+          }
+        />
       </main>
     );
   }
@@ -167,18 +189,13 @@ export function PackageDetailPage() {
       : '';
   const destinationHierarchy = [pkg.district, pkg.province, pkg.country].filter(Boolean).join(', ');
   const additionalPackageLinks = (pkg.additionalPackages ?? []).map((token) => {
-    const matched = packages.find(
-      (cand) =>
-        cand.id !== pkg.id &&
-        (cand.slug === token ||
-          cand.packageCode === token ||
-          cand.title.toLowerCase() === token.toLowerCase()),
-    );
+    const candidate = masterRepo.resolvePackage({ token });
+    const matched = candidate && candidate.id !== pkg.id ? candidate : undefined;
     return { token, matched };
   });
 
   const handleExportPdf = () => {
-    exportItineraryToPdf({
+    void exportItineraryToPdf({
       title: linkedItinerary?.title ?? pkg.title,
       subtitle: linkedItinerary?.subtitle ?? pkg.shortDescription,
       region: linkedItinerary?.region ?? pkg.region,
@@ -192,7 +209,8 @@ export function PackageDetailPage() {
 
   const handleCopyShareLink = async () => {
     if (!linkedItinerary) return;
-    const url = `${window.location.origin}/itineraries/${linkedItinerary.slug}`;
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+    const url = `${window.location.origin}${base}/itineraries/${linkedItinerary.slug}`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -299,17 +317,10 @@ export function PackageDetailPage() {
 
           {/* High-Altitude Trekking Safety Disclaimer */}
           {pkg.category === 'trekking' && (
-            <div className="bg-[#F5F2EC] border border-[#1C201E]/12 p-5 flex items-start gap-3.5">
-              <ShieldAlert className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="space-y-1 text-sm">
-                <p className="font-semibold text-[#1A3C2F]">
-                  {t('packages.detail.trekSpecs.safetyDisclaimerTitle')}
-                </p>
-                <p className="text-[#5A625D] leading-relaxed">
-                  {t('packages.detail.trekSpecs.safetyDisclaimerBody')}
-                </p>
-              </div>
-            </div>
+            <SafetyNotice
+              title={t('packages.detail.trekSpecs.safetyDisclaimerTitle')}
+              body={t('packages.detail.trekSpecs.safetyDisclaimerBody')}
+            />
           )}
 
           {/* Image Gallery */}
@@ -648,7 +659,7 @@ export function PackageDetailPage() {
                       matched ? (
                         <Link
                           key={token}
-                          to={`/packages/${matched.slug}`}
+                          to={masterRepo.getPackagePath(matched)}
                           className="text-sm text-[#1E4D6B] hover:text-[#1A3C2F] underline underline-offset-4"
                         >
                           {matched.title}
@@ -854,7 +865,7 @@ export function PackageDetailPage() {
                 </p>
               )}
               {pkg.routePoints && pkg.routePoints.length > 0 && (
-                <RouteMap points={pkg.routePoints} heightClass="h-[380px]" />
+                <LazyRouteMap points={pkg.routePoints} heightClass="h-[380px]" />
               )}
             </div>
           )}
@@ -1097,7 +1108,7 @@ export function PackageDetailPage() {
                 <>
                   <p className="text-xs text-[#5A625D] mb-1">{t('packages.detail.verifiedPerPerson')}</p>
                   <p className="font-display text-3xl text-[#1A3C2F] tabular-nums">
-                    {formatPackageAmount(pkg.indicativePriceNpr, pkg.priceCurrency, currency)}
+                    {formatPackagePrice(pkg, currency)}
                   </p>
                   {pkg.discountPercent !== undefined && pkg.discountPercent > 0 && (
                     <p className="text-xs font-medium text-[#1A3C2F] mt-1.5">
@@ -1264,38 +1275,47 @@ export function PackageDetailPage() {
           className="fixed inset-0 z-50 bg-[#122920]/95 flex items-center justify-center p-4 sm:p-8"
           role="dialog"
           aria-modal="true"
+          aria-label={t('packages.detail.gallery')}
+          onClick={() => setLightboxIdx(null)}
         >
           <button
             type="button"
             onClick={() => setLightboxIdx(null)}
             aria-label={t('packages.detail.closeGallery')}
-            className="absolute top-5 right-5 text-white/80 hover:text-white p-2 cursor-pointer"
+            className="absolute top-5 right-5 min-w-[44px] min-h-[44px] flex items-center justify-center text-white/85 hover:text-white p-2 cursor-pointer focus-visible:outline-white"
           >
-            <X className="w-6 h-6" />
+            <X className="w-6 h-6" aria-hidden="true" />
           </button>
           {gallery.length > 1 && (
             <button
               type="button"
-              onClick={() => setLightboxIdx((lightboxIdx - 1 + gallery.length) % gallery.length)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx - 1 + gallery.length) % gallery.length);
+              }}
               aria-label={t('packages.detail.prevImage')}
-              className="absolute left-3 sm:left-6 text-white/80 hover:text-white p-2 cursor-pointer"
+              className="absolute left-3 sm:left-6 min-w-[44px] min-h-[44px] flex items-center justify-center text-white/85 hover:text-white p-2 cursor-pointer focus-visible:outline-white"
             >
-              <ChevronLeft className="w-8 h-8" />
+              <ChevronLeft className="w-8 h-8" aria-hidden="true" />
             </button>
           )}
           <img
             src={resolveAssetUrl(gallery[lightboxIdx])}
             alt={t('packages.detail.galleryAlt', { title: pkg.title, index: lightboxIdx + 1 })}
+            onClick={(e) => e.stopPropagation()}
             className="max-h-[85vh] max-w-full object-contain"
           />
           {gallery.length > 1 && (
             <button
               type="button"
-              onClick={() => setLightboxIdx((lightboxIdx + 1) % gallery.length)}
+              onClick={(e) => {
+                e.stopPropagation();
+                setLightboxIdx((lightboxIdx + 1) % gallery.length);
+              }}
               aria-label={t('packages.detail.nextImage')}
-              className="absolute right-3 sm:right-6 text-white/80 hover:text-white p-2 cursor-pointer"
+              className="absolute right-3 sm:right-6 min-w-[44px] min-h-[44px] flex items-center justify-center text-white/85 hover:text-white p-2 cursor-pointer focus-visible:outline-white"
             >
-              <ChevronRight className="w-8 h-8" />
+              <ChevronRight className="w-8 h-8" aria-hidden="true" />
             </button>
           )}
         </div>

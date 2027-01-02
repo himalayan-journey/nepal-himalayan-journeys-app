@@ -10,7 +10,13 @@ interface PolicyTemplateProps {
 
 function PolicyLayout({ title, description, sections }: PolicyTemplateProps) {
   const { settings, t } = useApp();
-  usePageSeo({ title, description, brandName: settings.companyName });
+  usePageSeo({
+    title,
+    description,
+    brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
+  });
 
   return (
     <main className="max-w-3xl mx-auto px-6 sm:px-8 py-14 space-y-8">

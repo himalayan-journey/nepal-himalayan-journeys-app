@@ -6,6 +6,8 @@ import { TRAVEL_GUIDE_SECTIONS } from '../data/catalog';
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
+  buildCanonicalUrl,
+  resolveCanonicalOrigin,
   usePageSeo,
 } from '../lib/seo';
 import { Breadcrumbs } from '../components/Breadcrumbs';
@@ -213,8 +215,10 @@ export function BlogDetailPage() {
   const { blogPosts, packages, destinations, settings, t } = useApp();
   const post = blogPosts.find((p) => p.slug === slug);
 
-  const origin = (settings.siteCanonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/+$/, '');
-  const canonicalUrl = post ? `${origin}/blog/${post.slug}` : `${origin}/blog`;
+  const origin = resolveCanonicalOrigin(settings.siteCanonicalUrl);
+  const canonicalUrl = post
+    ? buildCanonicalUrl(origin, `/blog/${post.slug}`)
+    : buildCanonicalUrl(origin, '/blog');
 
   const crumbs = useMemo(
     () => [
@@ -239,8 +243,10 @@ export function BlogDetailPage() {
     brandName: settings.companyName,
     canonicalBase: settings.siteCanonicalUrl,
     image: post?.imageUrl || settings.seoDefaultImage,
+    imageAlt: post?.title,
     type: post ? 'article' : 'website',
     keywords: post?.tags?.join(', '),
+    noIndex: !post,
     jsonLd,
   });
 

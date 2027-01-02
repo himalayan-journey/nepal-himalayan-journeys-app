@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import { ItineraryDay, SiteSettings } from '../types';
 
 export interface ItineraryPdfOptions {
@@ -12,7 +11,8 @@ export interface ItineraryPdfOptions {
   settings: SiteSettings;
 }
 
-export function exportItineraryToPdf(opts: ItineraryPdfOptions) {
+export async function exportItineraryToPdf(opts: ItineraryPdfOptions): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

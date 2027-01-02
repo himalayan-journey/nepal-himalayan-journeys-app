@@ -33,6 +33,12 @@ import {
   toApproxNpr,
 } from '../lib/financeUtils';
 import {
+  calculateInvoiceTotals,
+  makeInvoiceNumberLockId,
+  validatePaymentInput,
+  validateRefundRequest,
+} from '../lib/financeCalculations';
+import {
   CurrencyCode,
   FinancialPaymentRecord,
   InquiryRecord,
@@ -81,7 +87,7 @@ export function AdminFinanceTab({
   onFlash,
   onError,
 }: AdminFinanceTabProps) {
-  const { user, adminRole, settings, t } = useApp();
+  const { user, adminRole, settings, masterRepo, t } = useApp();
   const [subtab, setSubtab] = useState<FinanceSubtab>('overview');
   const [busy, setBusy] = useState(false);
 
@@ -132,6 +138,8 @@ export function AdminFinanceTab({
     let totalReceived = 0;
     let pendingPayments = 0;
     const paidByRef = new Map<string, number>();
+    const refundedByRef = new Map<string, number>();
+    const netPaidByRef = new Map<string, number>();
     const pkgRevenue = new Map<string, number>();
     const monthlyRevenue = new Map<string, number>();
 
@@ -140,7 +148,8 @@ export function AdminFinanceTab({
       if (p.status === 'verified_paid' || p.status === 'partially_refunded') {
         totalReceived += npr;
         paidByRef.set(p.bookingReference, (paidByRef.get(p.bookingReference) ?? 0) + npr);
-        const pkgKey = p.packageTitle || 'Unassigned Package';
+        const canonicalPkg = masterRepo.resolvePackage({ title: p.packageTitle });
+        const pkgKey = canonicalPkg?.title || p.packageTitle || 'Unassigned Package';
         pkgRevenue.set(pkgKey, (pkgRevenue.get(pkgKey) ?? 0) + npr);
         const monthKey = (p.paymentDate || '').slice(0, 7) || 'Unknown';
         monthlyRevenue.set(monthKey, (monthlyRevenue.get(monthKey) ?? 0) + npr);
@@ -158,14 +167,23 @@ export function AdminFinanceTab({
     let refundAmounts = 0;
     for (const r of refunds) {
       if (r.status === 'processed') {
-        refundAmounts += toApproxNpr(r.amount, r.currency);
+        const rNpr = toApproxNpr(r.amount, r.currency);
+        refundAmounts += rNpr;
+        refundedByRef.set(r.bookingReference, (refundedByRef.get(r.bookingReference) ?? 0) + rNpr);
       }
     }
 
+    for (const [ref, grossPaid] of paidByRef.entries()) {
+      const refunded = refundedByRef.get(ref) ?? 0;
+      netPaidByRef.set(ref, Math.max(0, grossPaid - refunded));
+    }
+
+    const netReceived = Math.max(0, totalReceived - refundAmounts);
+
     let outstandingBalance = 0;
     for (const [ref, quoted] of quotedByRef.entries()) {
-      const paid = paidByRef.get(ref) ?? 0;
-      if (quoted > paid) outstandingBalance += quoted - paid;
+      const netPaid = netPaidByRef.get(ref) ?? 0;
+      if (quoted > netPaid) outstandingBalance += quoted - netPaid;
     }
 
     const packageList = Array.from(pkgRevenue.entries())
@@ -181,14 +199,17 @@ export function AdminFinanceTab({
     return {
       totalBookingValue,
       totalReceived,
+      netReceived,
       pendingPayments,
       refundAmounts,
       outstandingBalance,
       packageList,
       monthList,
       paidByRef,
+      refundedByRef,
+      netPaidByRef,
     };
-  }, [inquiries, payments, refunds]);
+  }, [inquiries, payments, refunds, masterRepo]);
 
   // --- Payments Ledger State ---
   const [paySearch, setPaySearch] = useState('');
@@ -220,16 +241,51 @@ export function AdminFinanceTab({
       setPayForm((prev) => ({ ...prev, bookingId: '' }));
       return;
     }
+    const matchedPkg = masterRepo.resolvePackage({
+      id: found.packageId,
+      code: found.packageCode,
+      slug: found.packageSlug,
+      title: found.packageTitle,
+    });
+    const approved = masterRepo.getApprovedPricingForBooking(matchedPkg, found.quotationCurrency || payForm.currency);
+    const fallbackQuoted = approved.hasApprovedPrice ? String(approved.unitPrice) : payForm.quotedAmount;
     setPayForm((prev) => ({
       ...prev,
       bookingId: found.id,
       bookingReference: found.referenceCode,
       customerName: found.fullName,
       customerEmail: found.email,
-      packageTitle: found.packageTitle || found.preferredDestination || 'Nepal Tour',
-      quotedAmount: found.quotationAmountNpr ? String(found.quotationAmountNpr) : prev.quotedAmount,
-      currency: found.quotationCurrency || prev.currency,
+      packageTitle: matchedPkg?.title || found.packageTitle || found.preferredDestination || 'Nepal Tour',
+      quotedAmount: found.quotationAmountNpr ? String(found.quotationAmountNpr) : fallbackQuoted,
+      currency: found.quotationCurrency || (approved.hasApprovedPrice ? approved.currency : prev.currency),
     }));
+  };
+
+  const verifyOnServer = async (payload: Record<string, unknown>): Promise<void> => {
+    try {
+      const idToken = user ? await user.getIdToken() : '';
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+      const res = await fetch('/api/finance/validate-calculation', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(payload),
+      });
+      if (res.status === 400 || res.status === 401 || res.status === 403 || res.status === 429) {
+        const data = (await res.json().catch(() => null)) as { errors?: string[]; error?: string } | null;
+        const msg = data?.errors?.[0] || data?.error;
+        if (msg) {
+          throw new Error(msg);
+        }
+      }
+    } catch (err) {
+      // Rethrow explicit server validation/auth errors; gracefully fall back in static preview without Express server
+      if (err instanceof Error && !/failed to fetch|networkerror/i.test(err.message)) {
+        throw err;
+      }
+    }
   };
 
   const handleCreatePayment = async (e: React.FormEvent) => {
@@ -237,35 +293,55 @@ export function AdminFinanceTab({
     if (!user || !adminRole) return;
     const amt = Number(payForm.amount);
     const quoted = Number(payForm.quotedAmount) || 0;
-    if (!Number.isFinite(amt) || amt <= 0) {
-      onError(t('admin.finance.payments.invalidAmount'));
-      return;
-    }
-    if (payForm.transactionRef.trim().length < 3) {
-      onError(t('admin.finance.payments.invalidRef'));
-      return;
-    }
-    if (!isValidEmail(payForm.customerEmail)) {
-      onError(t('forms.validation.email'));
+    const check = validatePaymentInput({
+      amount: amt,
+      quotedAmount: quoted,
+      currency: payForm.currency,
+      method: payForm.method,
+      transactionRef: payForm.transactionRef,
+      customerEmail: payForm.customerEmail,
+      bookingReference: payForm.bookingReference,
+    });
+    if (!check.valid) {
+      onError(check.errors[0]);
       return;
     }
 
+    const linkedBooking = inquiries.find((i) => i.id === payForm.bookingId);
+    const matchedPkg = masterRepo.resolvePackage({
+      id: linkedBooking?.packageId,
+      code: linkedBooking?.packageCode,
+      slug: linkedBooking?.packageSlug,
+      title: payForm.packageTitle || linkedBooking?.packageTitle,
+    });
+
     setBusy(true);
     try {
+      await verifyOnServer({
+        action: 'payment',
+        amount: amt,
+        quotedAmount: quoted,
+        currency: payForm.currency,
+        method: payForm.method,
+        transactionRef: payForm.transactionRef,
+        customerEmail: payForm.customerEmail,
+        bookingReference: payForm.bookingReference,
+      });
+
       const paymentId = `pay-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const lockId = makeTransactionRefLockId('payment', payForm.method, payForm.transactionRef);
       const initialStatus = payForm.method === 'bank_transfer' ? 'awaiting_bank_proof' : 'pending_verification';
 
-      const paymentPayload = {
+      const paymentPayload: Record<string, unknown> = {
         bookingId: sanitizeString(payForm.bookingId, 128),
         bookingReference: sanitizeString(payForm.bookingReference.toUpperCase(), 40),
         customerName: sanitizeString(payForm.customerName, 120),
         customerEmail: sanitizeString(payForm.customerEmail, 160),
-        packageTitle: sanitizeString(payForm.packageTitle, 160),
+        packageTitle: sanitizeString(matchedPkg?.title || payForm.packageTitle, 160),
         quotedAmount: Math.max(0, quoted),
         currency: payForm.currency,
         paymentKind: payForm.paymentKind,
-        amount: amt,
+        amount: Math.round(amt * 100) / 100,
         method: payForm.method,
         providerLabel: sanitizeString(payForm.providerLabel, 80),
         transactionRef: sanitizeString(payForm.transactionRef, 120),
@@ -278,6 +354,11 @@ export function AdminFinanceTab({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (matchedPkg) {
+        paymentPayload.packageId = sanitizeString(matchedPkg.id, 128);
+        if (matchedPkg.packageCode) paymentPayload.packageCode = sanitizeString(matchedPkg.packageCode, 40);
+        paymentPayload.packageSlug = sanitizeString(matchedPkg.slug, 120);
+      }
 
       await runTransaction(db, async (tx) => {
         const lockRef = doc(db, 'transactionRefs', lockId);
@@ -303,8 +384,8 @@ export function AdminFinanceTab({
         action: 'payment_created',
         entityType: 'payment',
         entityId: paymentId,
-        bookingReference: paymentPayload.bookingReference,
-        transactionRef: paymentPayload.transactionRef,
+        bookingReference: String(paymentPayload.bookingReference),
+        transactionRef: String(paymentPayload.transactionRef),
         amount: amt,
         currency: payForm.currency,
         summary: `Recorded unverified ${payForm.method} entry (${formatMoney(amt, payForm.currency)}) for ${paymentPayload.bookingReference}`,
@@ -468,27 +549,71 @@ export function AdminFinanceTab({
     e.preventDefault();
     if (!user || !adminRole) return;
     const amt = Number(refundForm.amount);
-    if (!Number.isFinite(amt) || amt <= 0) {
-      onError(t('admin.finance.payments.invalidAmount'));
-      return;
-    }
     if (refundForm.refundRef.trim().length < 3) {
       onError(t('admin.finance.payments.invalidRef'));
       return;
     }
+    if (refundForm.reason.trim().length < 3) {
+      onError('Please provide a refund reason (at least 3 characters).');
+      return;
+    }
+    if (!isValidEmail(refundForm.customerEmail)) {
+      onError(t('forms.validation.email'));
+      return;
+    }
+    const linkedPayment = payments.find((p) => p.id === refundForm.paymentId) ?? null;
+    const refundCheck = validateRefundRequest({
+      amount: amt,
+      currency: refundForm.currency,
+      payment: linkedPayment,
+      existingRefunds: refunds,
+    });
+    if (!refundCheck.valid) {
+      onError(refundCheck.errors[0]);
+      return;
+    }
+
+    const matchedPkg = masterRepo.resolvePackage({
+      id: linkedPayment?.packageId,
+      code: linkedPayment?.packageCode,
+      slug: linkedPayment?.packageSlug,
+      title: refundForm.packageTitle || linkedPayment?.packageTitle,
+    });
 
     setBusy(true);
     try {
+      await verifyOnServer({
+        action: 'refund',
+        amount: amt,
+        currency: refundForm.currency,
+        payment: linkedPayment
+          ? {
+              id: linkedPayment.id,
+              amount: linkedPayment.amount,
+              currency: linkedPayment.currency,
+              status: linkedPayment.status,
+            }
+          : null,
+        existingRefunds: refunds
+          .filter((r) => linkedPayment && r.paymentId === linkedPayment.id)
+          .map((r) => ({
+            paymentId: r.paymentId,
+            amount: r.amount,
+            currency: r.currency,
+            status: r.status,
+          })),
+      });
+
       const id = `ref-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const lockId = makeTransactionRefLockId('refund', refundForm.method, refundForm.refundRef);
 
-      const payload = {
+      const payload: Record<string, unknown> = {
         paymentId: sanitizeString(refundForm.paymentId, 128),
         bookingReference: sanitizeString(refundForm.bookingReference.toUpperCase(), 40),
         customerName: sanitizeString(refundForm.customerName, 120),
         customerEmail: sanitizeString(refundForm.customerEmail, 160),
-        packageTitle: sanitizeString(refundForm.packageTitle, 160),
-        amount: amt,
+        packageTitle: sanitizeString(matchedPkg?.title || refundForm.packageTitle, 160),
+        amount: Math.round(amt * 100) / 100,
         currency: refundForm.currency,
         method: refundForm.method,
         refundRef: sanitizeString(refundForm.refundRef, 120),
@@ -500,6 +625,11 @@ export function AdminFinanceTab({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (matchedPkg) {
+        payload.packageId = sanitizeString(matchedPkg.id, 128);
+        if (matchedPkg.packageCode) payload.packageCode = sanitizeString(matchedPkg.packageCode, 40);
+        payload.packageSlug = sanitizeString(matchedPkg.slug, 120);
+      }
 
       await runTransaction(db, async (tx) => {
         const lockRef = doc(db, 'transactionRefs', lockId);
@@ -525,8 +655,8 @@ export function AdminFinanceTab({
         action: 'refund_created',
         entityType: 'refund',
         entityId: id,
-        bookingReference: payload.bookingReference,
-        transactionRef: payload.refundRef,
+        bookingReference: String(payload.bookingReference),
+        transactionRef: String(payload.refundRef),
         amount: amt,
         currency: refundForm.currency,
         summary: `Created refund request ${payload.refundRef} (${formatMoney(amt, refundForm.currency)})`,
@@ -607,6 +737,8 @@ export function AdminFinanceTab({
     currency: 'NPR' as CurrencyCode,
     quotedAmount: '',
     advancePaid: '0',
+    serviceChargeLabel: 'Service Charge',
+    serviceChargeRatePercent: '0',
     taxLabel: 'VAT',
     taxRatePercent: '0',
     issuedDate: new Date().toISOString().slice(0, 10),
@@ -614,6 +746,24 @@ export function AdminFinanceTab({
     paymentTerms: t('admin.finance.invoices.defaultTerms'),
     notes: '',
   });
+
+  const invoicePreview = useMemo(
+    () =>
+      calculateInvoiceTotals({
+        subtotal: Number(invForm.quotedAmount) || 0,
+        serviceChargeRatePercent: Number(invForm.serviceChargeRatePercent) || 0,
+        taxRatePercent: Number(invForm.taxRatePercent) || 0,
+        advancePaid: Number(invForm.advancePaid) || 0,
+        currency: invForm.currency,
+      }),
+    [
+      invForm.quotedAmount,
+      invForm.serviceChargeRatePercent,
+      invForm.taxRatePercent,
+      invForm.advancePaid,
+      invForm.currency,
+    ],
+  );
 
   const handlePrefillInvoiceBooking = (bookingId: string) => {
     const found = inquiries.find((i) => i.id === bookingId);
@@ -630,6 +780,18 @@ export function AdminFinanceTab({
       )
       .reduce((acc, p) => acc + p.amount, 0);
 
+    const matchedPkg = masterRepo.resolvePackage({
+      id: found.packageId,
+      code: found.packageCode,
+      slug: found.packageSlug,
+      title: found.packageTitle,
+    });
+    const approved = masterRepo.getApprovedPricingForBooking(
+      matchedPkg,
+      found.quotationCurrency || invForm.currency,
+    );
+    const fallbackQuoted = approved.hasApprovedPrice ? String(approved.unitPrice) : invForm.quotedAmount;
+
     setInvForm((prev) => ({
       ...prev,
       bookingId: found.id,
@@ -638,9 +800,9 @@ export function AdminFinanceTab({
       customerEmail: found.email,
       customerPhone: found.phone || '',
       customerCountry: found.country || '',
-      packageTitle: found.packageTitle || found.preferredDestination || 'Nepal Tour',
-      currency: found.quotationCurrency || prev.currency,
-      quotedAmount: found.quotationAmountNpr ? String(found.quotationAmountNpr) : prev.quotedAmount,
+      packageTitle: matchedPkg?.title || found.packageTitle || found.preferredDestination || 'Nepal Tour',
+      currency: found.quotationCurrency || (approved.hasApprovedPrice ? approved.currency : prev.currency),
+      quotedAmount: found.quotationAmountNpr ? String(found.quotationAmountNpr) : fallbackQuoted,
       advancePaid: String(verifiedAdvance),
     }));
   };
@@ -648,46 +810,96 @@ export function AdminFinanceTab({
   const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !adminRole) return;
-    const subtotal = Math.max(0, Number(invForm.quotedAmount) || 0);
-    const advance = Math.max(0, Number(invForm.advancePaid) || 0);
-    const taxRate = Math.max(0, Math.min(50, Number(invForm.taxRatePercent) || 0));
-    const taxAmount = Math.round(subtotal * (taxRate / 100) * 100) / 100;
-    const totalWithTax = Math.round((subtotal + taxAmount) * 100) / 100;
-    const balanceDue = Math.max(0, Math.round((totalWithTax - advance) * 100) / 100);
-    const status: InvoiceStatus =
-      balanceDue === 0 && totalWithTax > 0 ? 'paid' : advance > 0 ? 'partially_paid' : 'issued';
+    const cleanInvoiceNumber = sanitizeString(invForm.invoiceNumber, 40);
+    if (cleanInvoiceNumber.length < 4) {
+      onError('Invoice number must be at least 4 characters.');
+      return;
+    }
+    if (!/^[A-Za-z0-9-]{3,40}$/.test(invForm.bookingReference.trim())) {
+      onError('Booking reference must be 3–40 letters, numbers, or hyphens.');
+      return;
+    }
+    if (!isValidEmail(invForm.customerEmail)) {
+      onError(t('forms.validation.email'));
+      return;
+    }
+    if (invForm.dueDate && invForm.issuedDate && invForm.dueDate < invForm.issuedDate) {
+      onError('Invoice due date cannot be earlier than the issued date.');
+      return;
+    }
+    const existingDuplicate = invoices.some(
+      (i) => i.invoiceNumber.trim().toLowerCase() === cleanInvoiceNumber.toLowerCase(),
+    );
+    if (existingDuplicate) {
+      onError(`Invoice number "${cleanInvoiceNumber}" already exists. Use a unique invoice number.`);
+      return;
+    }
+
+    const calc = calculateInvoiceTotals({
+      subtotal: Number(invForm.quotedAmount) || 0,
+      serviceChargeRatePercent: Number(invForm.serviceChargeRatePercent) || 0,
+      taxRatePercent: Number(invForm.taxRatePercent) || 0,
+      advancePaid: Number(invForm.advancePaid) || 0,
+      currency: invForm.currency,
+    });
+    if (!calc.valid) {
+      onError(calc.errors[0]);
+      return;
+    }
+
+    const linkedBooking = inquiries.find((i) => i.id === invForm.bookingId);
+    const matchedPkg = masterRepo.resolvePackage({
+      id: linkedBooking?.packageId,
+      code: linkedBooking?.packageCode,
+      slug: linkedBooking?.packageSlug,
+      title: invForm.packageTitle || linkedBooking?.packageTitle,
+    });
+    const canonicalTitle = sanitizeString(matchedPkg?.title || invForm.packageTitle, 160);
 
     setBusy(true);
     try {
+      await verifyOnServer({
+        action: 'invoice',
+        subtotal: calc.subtotal,
+        serviceChargeRatePercent: calc.serviceChargeRatePercent,
+        taxRatePercent: calc.taxRatePercent,
+        advancePaid: calc.advancePaid,
+        currency: invForm.currency,
+      });
+
       const id = `inv-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const payload = {
-        invoiceNumber: sanitizeString(invForm.invoiceNumber, 40),
+      const invLockId = makeInvoiceNumberLockId(cleanInvoiceNumber);
+      const payload: Record<string, unknown> = {
+        invoiceNumber: cleanInvoiceNumber,
         bookingId: sanitizeString(invForm.bookingId, 128),
         bookingReference: sanitizeString(invForm.bookingReference.toUpperCase(), 40),
         customerName: sanitizeString(invForm.customerName, 120),
         customerEmail: sanitizeString(invForm.customerEmail, 160),
         customerPhone: sanitizeString(invForm.customerPhone, 60),
         customerCountry: sanitizeString(invForm.customerCountry, 80),
-        packageTitle: sanitizeString(invForm.packageTitle, 160),
+        packageTitle: canonicalTitle,
         currency: invForm.currency,
-        quotedAmount: subtotal,
-        advancePaid: advance,
-        balanceDue,
+        quotedAmount: calc.subtotal,
+        advancePaid: calc.advancePaid,
+        balanceDue: calc.balanceDue,
+        serviceChargeLabel: sanitizeString(invForm.serviceChargeLabel || 'Service Charge', 40),
+        serviceChargeRatePercent: calc.serviceChargeRatePercent,
+        serviceChargeAmount: calc.serviceChargeAmount,
         taxLabel: sanitizeString(invForm.taxLabel || 'Tax', 40),
-        taxRatePercent: taxRate,
-        taxAmount,
-        totalWithTax,
+        taxRatePercent: calc.taxRatePercent,
+        taxAmount: calc.taxAmount,
+        totalWithTax: calc.totalWithTax,
         lineItems: [
           {
-            description: sanitizeString(invForm.packageTitle, 160),
+            description: canonicalTitle,
             quantity: 1,
-            unitPrice: subtotal,
-            amount: subtotal,
+            unitPrice: calc.subtotal,
+            amount: calc.subtotal,
           },
         ],
         paymentTerms: sanitizeString(invForm.paymentTerms, 1200),
         notes: sanitizeString(invForm.notes, 1500),
-        status,
+        status: calc.derivedStatus,
         issuedDate: sanitizeString(invForm.issuedDate, 32),
         dueDate: sanitizeString(invForm.dueDate, 32),
         createdByUid: user.uid,
@@ -695,8 +907,26 @@ export function AdminFinanceTab({
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
+      if (matchedPkg) {
+        payload.packageId = sanitizeString(matchedPkg.id, 128);
+        if (matchedPkg.packageCode) payload.packageCode = sanitizeString(matchedPkg.packageCode, 40);
+        payload.packageSlug = sanitizeString(matchedPkg.slug, 120);
+      }
 
-      await setDoc(doc(db, 'invoices', id), payload);
+      await runTransaction(db, async (tx) => {
+        const lockRef = doc(db, 'invoiceNumbers', invLockId);
+        const lockSnap = await tx.get(lockRef);
+        if (lockSnap.exists()) {
+          throw new Error('DUPLICATE_INVOICE_NUMBER');
+        }
+        tx.set(lockRef, {
+          invoiceNumber: cleanInvoiceNumber,
+          invoiceId: id,
+          createdByUid: user.uid,
+          createdAt: serverTimestamp(),
+        });
+        tx.set(doc(db, 'invoices', id), payload);
+      });
 
       await logPaymentAudit({
         actorUid: user.uid,
@@ -705,11 +935,11 @@ export function AdminFinanceTab({
         action: 'invoice_created',
         entityType: 'invoice',
         entityId: id,
-        bookingReference: payload.bookingReference,
-        transactionRef: payload.invoiceNumber,
-        amount: totalWithTax,
+        bookingReference: String(payload.bookingReference),
+        transactionRef: cleanInvoiceNumber,
+        amount: calc.totalWithTax,
         currency: invForm.currency,
-        summary: `Generated invoice ${payload.invoiceNumber} (${formatMoney(totalWithTax, invForm.currency)})`,
+        summary: `Generated invoice ${cleanInvoiceNumber} (${formatMoney(calc.totalWithTax, invForm.currency)})`,
       });
 
       setInvForm((prev) => ({
@@ -724,12 +954,17 @@ export function AdminFinanceTab({
         packageTitle: '',
         quotedAmount: '',
         advancePaid: '0',
+        serviceChargeRatePercent: '0',
         notes: '',
       }));
       await onReload();
       onFlash(t('admin.finance.invoices.saved'));
     } catch (err) {
-      onError(err instanceof Error ? err.message : t('admin.notices.updateFailed'));
+      if (err instanceof Error && err.message === 'DUPLICATE_INVOICE_NUMBER') {
+        onError(`Invoice number "${cleanInvoiceNumber}" is already registered. Please generate a new number.`);
+      } else {
+        onError(err instanceof Error ? err.message : t('admin.notices.updateFailed'));
+      }
     } finally {
       setBusy(false);
     }
@@ -882,10 +1117,11 @@ export function AdminFinanceTab({
       {/* OVERVIEW */}
       {subtab === 'overview' && (
         <div className="space-y-8">
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
             {[
               { label: t('admin.finance.kpis.totalBookingValue'), value: formatMoney(metrics.totalBookingValue, 'NPR'), accent: 'text-[#1C201E]' },
               { label: t('admin.finance.kpis.totalReceived'), value: formatMoney(metrics.totalReceived, 'NPR'), accent: 'text-[#1A3C2F]' },
+              { label: 'Net Received', value: formatMoney(metrics.netReceived, 'NPR'), accent: 'text-[#14532D]' },
               { label: t('admin.finance.kpis.pendingPayments'), value: formatMoney(metrics.pendingPayments, 'NPR'), accent: 'text-[#9A6B1A]' },
               { label: t('admin.finance.kpis.refundAmounts'), value: formatMoney(metrics.refundAmounts, 'NPR'), accent: 'text-[#991B1B]' },
               { label: t('admin.finance.kpis.outstandingBalance'), value: formatMoney(metrics.outstandingBalance, 'NPR'), accent: 'text-[#1E4D6B]' },
@@ -1083,7 +1319,7 @@ export function AdminFinanceTab({
                 </thead>
                 <tbody className="divide-y divide-[#1C201E]/8">
                   {filteredPayments.map((p) => {
-                    const paidTotal = metrics.paidByRef.get(p.bookingReference) ?? 0;
+                    const paidTotal = metrics.netPaidByRef.get(p.bookingReference) ?? 0;
                     const quotedNpr = toApproxNpr(p.quotedAmount, p.currency);
                     const balNpr = Math.max(0, quotedNpr - paidTotal);
                     const canBankVerify =
@@ -1316,6 +1552,16 @@ export function AdminFinanceTab({
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block">
+                  <span className="text-xs font-medium block mb-1">Service Charge</span>
+                  <input type="text" value={invForm.serviceChargeLabel} onChange={(e) => setInvForm({ ...invForm, serviceChargeLabel: e.target.value })} className="w-full border border-[#1C201E]/20 bg-white px-3 py-2 text-sm" />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-medium block mb-1">Charge (%)</span>
+                  <input type="number" min={0} max={50} step="0.5" value={invForm.serviceChargeRatePercent} onChange={(e) => setInvForm({ ...invForm, serviceChargeRatePercent: e.target.value })} className="w-full border border-[#1C201E]/20 bg-white px-3 py-2 text-sm tabular-nums" />
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
                   <span className="text-xs font-medium block mb-1">{t('admin.finance.invoices.taxLabel')}</span>
                   <input type="text" value={invForm.taxLabel} onChange={(e) => setInvForm({ ...invForm, taxLabel: e.target.value })} className="w-full border border-[#1C201E]/20 bg-white px-3 py-2 text-sm" />
                 </label>
@@ -1336,6 +1582,33 @@ export function AdminFinanceTab({
                 <span className="text-xs font-medium block mb-1">{t('admin.finance.invoices.paymentTerms')}</span>
                 <textarea rows={2} value={invForm.paymentTerms} onChange={(e) => setInvForm({ ...invForm, paymentTerms: e.target.value })} className="w-full border border-[#1C201E]/20 bg-white px-3 py-2 text-sm" />
               </label>
+              <div className="sm:col-span-2 lg:col-span-3 bg-white border border-[#1C201E]/12 p-4 text-xs grid grid-cols-2 sm:grid-cols-5 gap-3 tabular-nums">
+                <div>
+                  <span className="text-[#5A625D] block">Subtotal</span>
+                  <span className="font-semibold text-[#1C201E]">{formatMoney(invoicePreview.subtotal, invForm.currency)}</span>
+                </div>
+                <div>
+                  <span className="text-[#5A625D] block">{invForm.serviceChargeLabel || 'Service Charge'} ({invoicePreview.serviceChargeRatePercent}%)</span>
+                  <span className="font-semibold text-[#1C201E]">{formatMoney(invoicePreview.serviceChargeAmount, invForm.currency)}</span>
+                </div>
+                <div>
+                  <span className="text-[#5A625D] block">{invForm.taxLabel || 'Tax'} ({invoicePreview.taxRatePercent}%)</span>
+                  <span className="font-semibold text-[#1C201E]">{formatMoney(invoicePreview.taxAmount, invForm.currency)}</span>
+                </div>
+                <div>
+                  <span className="text-[#5A625D] block">Total</span>
+                  <span className="font-semibold text-[#1A3C2F]">{formatMoney(invoicePreview.totalWithTax, invForm.currency)}</span>
+                </div>
+                <div>
+                  <span className="text-[#5A625D] block">Balance Due</span>
+                  <span className="font-semibold text-[#1E4D6B]">{formatMoney(invoicePreview.balanceDue, invForm.currency)}</span>
+                </div>
+                {invoicePreview.overpaymentAmount > 0 && (
+                  <p className="col-span-2 sm:col-span-5 text-[#9A6B1A]">
+                    Advance paid exceeds invoice total by {formatMoney(invoicePreview.overpaymentAmount, invForm.currency)}. Verify before issuing.
+                  </p>
+                )}
+              </div>
             </div>
             <button type="submit" disabled={busy} className="inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] disabled:opacity-50 cursor-pointer">
               <FileText className="w-4 h-4" aria-hidden="true" />
@@ -1370,6 +1643,12 @@ export function AdminFinanceTab({
                       </td>
                       <td className="py-3 px-4 tabular-nums">
                         <p className="font-semibold text-[#1C201E]">{formatMoney(inv.totalWithTax, inv.currency)}</p>
+                        {((inv.serviceChargeAmount ?? 0) > 0 || inv.taxAmount > 0) && (
+                          <p className="text-[11px] text-[#5A625D]">
+                            {(inv.serviceChargeAmount ?? 0) > 0 ? `+SC ${formatMoney(inv.serviceChargeAmount ?? 0, inv.currency)} ` : ''}
+                            {inv.taxAmount > 0 ? `+Tax ${formatMoney(inv.taxAmount, inv.currency)}` : ''}
+                          </p>
+                        )}
                         <p className="text-xs text-[#1E4D6B]">{t('admin.finance.payments.balanceLabel', { amount: formatMoney(inv.balanceDue, inv.currency) })}</p>
                       </td>
                       <td className="py-3 px-4 text-xs font-medium text-[#1C201E]">
@@ -1378,7 +1657,11 @@ export function AdminFinanceTab({
                       <td className="py-3 px-4 text-right whitespace-nowrap space-x-2">
                         <button
                           type="button"
-                          onClick={() => exportInvoiceToPdf(inv, settings)}
+                          onClick={() => {
+                            void exportInvoiceToPdf(inv, settings).catch((err) =>
+                              onError(err instanceof Error ? err.message : 'PDF export failed'),
+                            );
+                          }}
                           className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-[#F5F2EC] cursor-pointer"
                         >
                           <Download className="w-3.5 h-3.5" aria-hidden="true" />

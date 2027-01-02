@@ -9,7 +9,7 @@ interface SitemapInput {
   blogPosts: BlogPost[];
 }
 
-interface SitemapEntry {
+export interface SitemapEntry {
   loc: string;
   priority: string;
   changefreq: 'daily' | 'weekly' | 'monthly';
@@ -27,6 +27,7 @@ function escapeXml(value: string): string {
 function normalizeBase(url: string): string {
   const clean = (url || '').trim().replace(/\/+$/, '');
   if (/^https?:\/\//i.test(clean)) return clean;
+  if (clean.startsWith('/')) return clean;
   return typeof window !== 'undefined' ? window.location.origin.replace(/\/+$/, '') : '';
 }
 
@@ -43,7 +44,8 @@ export function buildSitemapEntries({
   const entries: SitemapEntry[] = [];
 
   const push = (path: string, priority: string, changefreq: 'daily' | 'weekly' | 'monthly') => {
-    const full = `${origin}${path.startsWith('/') ? path : `/${path}`}`;
+    const cleanPath = path.startsWith('/') ? path : `/${path}`;
+    const full = origin ? `${origin}${cleanPath === '/' && /^https?:\/\//i.test(origin) ? '/' : cleanPath === '/' ? '/' : cleanPath}` : cleanPath;
     if (seen.has(full)) return;
     seen.add(full);
     entries.push({ loc: full, priority, changefreq });
@@ -115,7 +117,8 @@ export function generateSitemapXml(input: SitemapInput): { xml: string; count: n
 
 export function generateRobotsTxt(baseUrl: string): string {
   const origin = normalizeBase(baseUrl);
-  return `User-agent: *\nAllow: /\nDisallow: /admin\n\nSitemap: ${origin}/sitemap.xml\n`;
+  const sitemapPath = origin ? `${origin}/sitemap.xml` : '/sitemap.xml';
+  return `User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /admin/\n\nSitemap: ${sitemapPath}\n`;
 }
 
 export function triggerTextDownload(filename: string, content: string, mimeType: string): void {

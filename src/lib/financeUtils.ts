@@ -1,6 +1,6 @@
-import { jsPDF } from 'jspdf';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { db } from './firebase';
+import { formatMoney, toApproxNpr } from './currency';
 import { sanitizeCsvCell, sanitizeString } from './firestoreValidation';
 import {
   AdminRole,
@@ -15,6 +15,10 @@ import {
   RefundStatus,
   SiteSettings,
 } from '../types';
+
+import { makeInvoiceNumberLockId } from './financeCalculations';
+
+export { formatMoney, toApproxNpr, makeInvoiceNumberLockId };
 
 export const PAYMENT_METHODS: PaymentMethodType[] = [
   'bank_transfer',
@@ -99,27 +103,6 @@ export const DEFAULT_PAYMENT_CONFIGS: PaymentProviderConfig[] = [
     checkoutNote: 'Reserved for future approved payment providers with server-side webhook verification.',
   },
 ];
-
-const TO_NPR_FACTOR: Record<CurrencyCode, number> = {
-  NPR: 1,
-  USD: 134,
-  EUR: 145,
-  GBP: 170,
-  INR: 1.6,
-};
-
-export function toApproxNpr(amount: number, currency: CurrencyCode): number {
-  const num = Number(amount) || 0;
-  return Math.round(num * (TO_NPR_FACTOR[currency] ?? 1));
-}
-
-export function formatMoney(amount: number, currency: CurrencyCode): string {
-  const num = Math.round((Number(amount) || 0) * 100) / 100;
-  return `${currency} ${num.toLocaleString('en-US', {
-    minimumFractionDigits: num % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`;
-}
 
 /**
  * Generates a deterministic, Firestore-safe ID used for immutable duplicate transaction locks.
@@ -220,7 +203,7 @@ export function exportFinanceCsv(
 ): void {
   const lines: string[] = [];
 
-  lines.push(['SECTION', 'RECORD_ID', 'BOOKING_REF', 'CUSTOMER', 'EMAIL', 'PACKAGE', 'METHOD', 'TRANSACTION_REF', 'AMOUNT', 'CURRENCY', 'APPROX_NPR', 'STATUS', 'VERIFICATION', 'DATE'].map(sanitizeCsvCell).join(','));
+  lines.push(['SECTION', 'RECORD_ID', 'BOOKING_REF', 'CUSTOMER', 'EMAIL', 'PACKAGE_CODE', 'PACKAGE', 'METHOD', 'TRANSACTION_REF', 'SUBTOTAL', 'SERVICE_CHARGE', 'TAX', 'AMOUNT', 'CURRENCY', 'APPROX_NPR', 'STATUS', 'VERIFICATION', 'DATE'].map(sanitizeCsvCell).join(','));
 
   for (const p of payments) {
     lines.push(
@@ -230,9 +213,13 @@ export function exportFinanceCsv(
         p.bookingReference,
         p.customerName,
         p.customerEmail,
+        p.packageCode || '',
         p.packageTitle,
         p.method,
         p.transactionRef,
+        '',
+        '',
+        '',
         p.amount,
         p.currency,
         toApproxNpr(p.amount, p.currency),
@@ -253,9 +240,13 @@ export function exportFinanceCsv(
         r.bookingReference,
         r.customerName,
         r.customerEmail,
+        r.packageCode || '',
         r.packageTitle,
         r.method,
         r.refundRef,
+        '',
+        '',
+        '',
         -r.amount,
         r.currency,
         -toApproxNpr(r.amount, r.currency),
@@ -276,9 +267,13 @@ export function exportFinanceCsv(
         inv.bookingReference,
         inv.customerName,
         inv.customerEmail,
+        inv.packageCode || '',
         inv.packageTitle,
         '',
         inv.invoiceNumber,
+        inv.quotedAmount,
+        inv.serviceChargeAmount ?? 0,
+        inv.taxAmount,
         inv.totalWithTax,
         inv.currency,
         toApproxNpr(inv.totalWithTax, inv.currency),
@@ -302,7 +297,8 @@ export function exportFinanceCsv(
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function exportInvoiceToPdf(invoice: InvoiceRecord, settings: SiteSettings): void {
+export async function exportInvoiceToPdf(invoice: InvoiceRecord, settings: SiteSettings): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const margin = 46;
@@ -409,6 +405,12 @@ export function exportInvoiceToPdf(invoice: InvoiceRecord, settings: SiteSetting
   };
 
   drawRow('Subtotal', formatMoney(invoice.quotedAmount, invoice.currency));
+  if ((invoice.serviceChargeRatePercent ?? 0) > 0 && (invoice.serviceChargeAmount ?? 0) > 0) {
+    drawRow(
+      `${invoice.serviceChargeLabel || 'Service Charge'} (${invoice.serviceChargeRatePercent}%)`,
+      formatMoney(invoice.serviceChargeAmount ?? 0, invoice.currency),
+    );
+  }
   if (invoice.taxRatePercent > 0) {
     drawRow(
       `${invoice.taxLabel || 'Tax'} (${invoice.taxRatePercent}%)`,

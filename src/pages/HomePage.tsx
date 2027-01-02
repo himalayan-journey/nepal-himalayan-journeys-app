@@ -19,10 +19,16 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/catalog';
-import { usePageSeo } from '../lib/seo';
+import {
+  buildTravelAgencyJsonLd,
+  buildWebSiteJsonLd,
+  resolveCanonicalOrigin,
+  usePageSeo,
+} from '../lib/seo';
 import { SafeImage } from '../components/SafeImage';
 import { PackageCard } from '../components/PackageCard';
 import { InquiryForm } from '../components/InquiryForm';
+import { DestinationCard } from '../components/ui/PublicUi';
 
 const TRAVEL_CATEGORIES = [
   { key: 'nepalTours', to: '/tour-packages', icon: MapPin },
@@ -67,16 +73,32 @@ const WHY_CHOOSE_KEYS = [
 ] as const;
 
 export function HomePage() {
-  const { settings, destinations, packages, blogPosts, approvedReviews, galleryItems, t } = useApp();
+  const { settings, destinations, packages, blogPosts, approvedReviews, galleryItems, masterRepo, t } = useApp();
   const navigate = useNavigate();
 
   const [heroSearch, setHeroSearch] = useState('');
   const [heroScope, setHeroScope] = useState<'all' | 'trekking' | 'tour' | 'destinations'>('all');
 
+  const canonicalOrigin = resolveCanonicalOrigin(settings.siteCanonicalUrl);
+  const homeJsonLd = useMemo(
+    () =>
+      canonicalOrigin
+        ? [
+            buildWebSiteJsonLd(settings, canonicalOrigin),
+            buildTravelAgencyJsonLd(settings, canonicalOrigin),
+          ]
+        : undefined,
+    [settings, canonicalOrigin],
+  );
+
   usePageSeo({
-    title: t('meta.home.title'),
-    description: t('meta.home.description'),
+    title: settings.seoDefaultTitle || t('meta.home.title'),
+    description: settings.seoDefaultDescription || t('meta.home.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage || IMAGES.everest,
+    keywords: settings.seoKeywords,
+    jsonLd: homeJsonLd,
   });
 
   const liveSearchMatches = useMemo(() => {
@@ -99,21 +121,24 @@ export function HomePage() {
       packages.forEach((p) => {
         if (heroScope === 'trekking' && p.category !== 'trekking') return;
         if (heroScope === 'tour' && p.category === 'trekking') return;
-        if (p.title.toLowerCase().includes(q) || p.region.toLowerCase().includes(q)) {
-          const base = p.category === 'trekking' ? '/trekking' : '/tour-packages';
+        if (
+          p.title.toLowerCase().includes(q) ||
+          p.region.toLowerCase().includes(q) ||
+          (p.packageCode ?? '').toLowerCase().includes(q)
+        ) {
           results.push({
             label: p.title,
             meta: t('hero.resultPackage', {
               days: p.durationDays,
               difficulty: t(`common.difficulties.${p.difficulty}`),
             }),
-            to: `${base}/${p.slug}`,
+            to: masterRepo.getPackagePath(p),
           });
         }
       });
     }
     return results.slice(0, 6);
-  }, [heroSearch, heroScope, destinations, packages, t]);
+  }, [heroSearch, heroScope, destinations, packages, masterRepo, t]);
 
   const handleHeroSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,14 +200,14 @@ export function HomePage() {
             <div className="flex flex-wrap items-center gap-4">
               <Link
                 to="/tour-packages"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium bg-white text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors text-center"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3.5 text-sm font-medium whitespace-nowrap bg-white text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors text-center"
               >
                 <span>{t('hero.explorePackages')}</span>
                 <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
               </Link>
               <Link
                 to="/custom-trip"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-medium text-white border border-white/50 hover:bg-white/12 transition-colors text-center"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-6 py-3.5 text-sm font-medium whitespace-nowrap text-white border border-white/50 hover:bg-white/12 transition-colors text-center"
               >
                 {t('hero.planYourTrip')}
               </Link>
@@ -201,6 +226,9 @@ export function HomePage() {
                   type="search"
                   value={heroSearch}
                   onChange={(e) => setHeroSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') setHeroSearch('');
+                  }}
                   placeholder={t('hero.searchPlaceholder')}
                   aria-label={t('hero.searchAria')}
                   className="w-full pl-10 pr-3 py-3 text-sm text-[#1C201E] bg-transparent focus:outline-none"
@@ -302,37 +330,13 @@ export function HomePage() {
             {featuredDestinations.map((dest) => {
               if (!dest) return null;
               return (
-                <article
+                <DestinationCard
                   key={dest.id}
-                  className="group bg-white border border-[#1C201E]/10 hover:border-[#1A3C2F]/35 transition-colors flex flex-col"
-                >
-                  <Link to={`/destinations/${dest.slug}`} className="aspect-[4/3] overflow-hidden bg-[#EAE4D9]">
-                    <SafeImage
-                      src={dest.imageUrl}
-                      alt={t('home.featuredDestinations.imageAlt', { name: dest.name, region: dest.region })}
-                      fallbackLabel={dest.name}
-                      className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                    />
-                  </Link>
-                  <div className="p-4 flex flex-col flex-1">
-                    <h3 className="font-display text-lg text-[#1C201E] mb-1">{dest.name}</h3>
-                    <p className="text-xs text-[#5A625D] leading-relaxed line-clamp-2 mb-3">
-                      {dest.summary}
-                    </p>
-                    {dest.popularActivities && dest.popularActivities.length > 0 && (
-                      <p className="text-[11px] text-[#1E4D6B] mb-4 line-clamp-1">
-                        {dest.popularActivities.join(' · ')}
-                      </p>
-                    )}
-                    <Link
-                      to={`/destinations/${dest.slug}`}
-                      className="mt-auto text-xs font-medium text-[#1A3C2F] inline-flex items-center gap-1 hover:text-[#1E4D6B]"
-                    >
-                      <span>{t('common.exploreDestination')}</span>
-                      <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </div>
-                </article>
+                  dest={dest}
+                  variant="compact"
+                  exploreLabel={t('common.exploreDestination')}
+                  imageAlt={t('home.featuredDestinations.imageAlt', { name: dest.name, region: dest.region })}
+                />
               );
             })}
           </div>

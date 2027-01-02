@@ -102,7 +102,7 @@ const ENRICHMENTS: Record<string, PackageEnrichment> = {
     meals: 'Breakfast, lunch, and dinner on trek days',
     activities: ['Trekking', 'Sunrise Photography', 'Village Walks'],
     galleryImages: [IMAGES.mardi, IMAGES.annapurna, IMAGES.pokhara],
-    relatedDestinationSlugs: ['ghorepani-poon-hill', 'pokhara-phewa-valley', 'dhampus'],
+    relatedDestinationSlugs: ['annapurna-region', 'ghorepani-poon-hill', 'pokhara-phewa-valley', 'dhampus'],
     faqs: [
       {
         question: 'Can children or older travelers walk this route?',
@@ -189,7 +189,7 @@ const ENRICHMENTS: Record<string, PackageEnrichment> = {
     ],
   },
   'pkg-golden-triangle-nepal': {
-    packageCode: 'NHJ-TOR-201',
+    packageCode: 'NHJ-TOUR-201',
     tourCategory: 'nepal-holiday',
     shortDescription:
       'Balanced introduction to Nepal linking Kathmandu heritage squares, lakeside Pokhara, and Chitwan wildlife.',
@@ -478,7 +478,7 @@ const EXTRA_CATEGORY_PACKAGES: TravelPackage[] = [
     title: 'Nepal Luxury Heritage & Mountain Collection',
     category: 'tour',
     tourCategory: 'luxury',
-    destinationSlug: 'upper-mustang',
+    destinationSlug: 'kathmandu-valley',
     region: 'Kathmandu · Pokhara · Chitwan',
     shortDescription:
       'Refined private journey staying in heritage mansions and eco-lodges with seamless domestic flight links.',
@@ -538,8 +538,8 @@ const EXTRA_CATEGORY_PACKAGES: TravelPackage[] = [
       { name: 'Pokhara', lat: 28.2096, lng: 83.9856, elevationM: 822, note: 'Himalayan views' },
       { name: 'Chitwan', lat: 27.5291, lng: 84.3542, elevationM: 150, note: 'Luxury safari lodge' },
     ],
-    imageUrl: IMAGES.mustang,
-    galleryImages: [IMAGES.mustang, IMAGES.pokhara, IMAGES.chitwan],
+    imageUrl: IMAGES.kathmandu,
+    galleryImages: [IMAGES.kathmandu, IMAGES.pokhara, IMAGES.chitwan],
     relatedDestinationSlugs: ['kathmandu-valley', 'pokhara-phewa-valley', 'chitwan-national-park'],
     faqs: [
       {
@@ -558,7 +558,7 @@ const EXTRA_CATEGORY_PACKAGES: TravelPackage[] = [
     title: 'Himalayan Mindfulness & Monastery Retreat',
     category: 'pilgrimage',
     tourCategory: 'spiritual-wellness',
-    destinationSlug: 'lumbini-sacred-garden',
+    destinationSlug: 'boudhanath',
     region: 'Namo Buddha · Boudhanath · Pokhara',
     shortDescription:
       'A restorative 6-day rhythm of morning stillness, hilltop monastery stays, gentle forest walks, and lakeside rest.',
@@ -615,7 +615,7 @@ const EXTRA_CATEGORY_PACKAGES: TravelPackage[] = [
     ],
     imageUrl: IMAGES.lumbini,
     galleryImages: [IMAGES.lumbini, IMAGES.pokhara, IMAGES.langtang],
-    relatedDestinationSlugs: ['boudhanath', 'lumbini-sacred-garden', 'begnas-lake'],
+    relatedDestinationSlugs: ['boudhanath', 'pokhara-phewa-valley', 'world-peace-pagoda'],
     faqs: [
       {
         question: 'Can meals be fully vegetarian or vegan?',
@@ -716,6 +716,7 @@ export const COMPLETE_PACKAGES_CATALOG: TravelPackage[] = [
       departureDates: [],
       priceCurrency: 'NPR' as const,
       priceVerified: false,
+      priceNote: pkg.priceNote ?? 'Indicative planning estimate only — confirmed upon inquiry.',
       availabilityStatus: 'on_request' as const,
       availabilityVerified: false,
       transportation: enrich?.transportation ?? 'Private vehicle or domestic flight coordinated on inquiry',
@@ -728,9 +729,23 @@ export const COMPLETE_PACKAGES_CATALOG: TravelPackage[] = [
       relatedDestinationSlugs: enrich?.relatedDestinationSlugs ?? (pkg.destinationSlug ? [pkg.destinationSlug] : []),
       faqs: enrich?.faqs ?? [],
       ...(trekEnrich ?? {}),
+      status: 'published' as const,
+      published: true,
       archived: false,
     };
   }),
-  ...EXTRA_TREKKING_PACKAGES,
-  ...EXTRA_CATEGORY_PACKAGES,
+  ...EXTRA_TREKKING_PACKAGES.map((pkg) => ({
+    ...pkg,
+    priceNote: pkg.priceNote ?? 'Indicative planning estimate only — confirmed upon inquiry.',
+    status: 'published' as const,
+    published: true,
+    archived: false,
+  })),
+  ...EXTRA_CATEGORY_PACKAGES.map((pkg) => ({
+    ...pkg,
+    priceNote: pkg.priceNote ?? 'Indicative planning estimate only — confirmed upon inquiry.',
+    status: 'published' as const,
+    published: true,
+    archived: false,
+  })),
 ];

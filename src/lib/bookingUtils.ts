@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import { sanitizeCsvCell } from './firestoreValidation';
 import { InquiryRecord, InquiryStatus, NotificationEventType, SiteSettings } from '../types';
 
 export const BOOKING_STATUS_ORDER: InquiryStatus[] = [
@@ -98,15 +98,6 @@ export function buildNotificationTemplate(
   }
 }
 
-// Safe CSV escaping that also prevents spreadsheet formula injection (=, +, -, @, \t, \r)
-function escapeCsvCell(value: unknown): string {
-  let str = String(value ?? '');
-  if (/^[=+\-@\t\r]/.test(str)) {
-    str = `'${str}`;
-  }
-  return `"${str.replace(/"/g, '""')}"`;
-}
-
 export function exportBookingsToCsv(records: InquiryRecord[], getStatusLabel: (s: InquiryStatus) => string) {
   const headers = [
     'Reference Code',
@@ -161,11 +152,11 @@ export function exportBookingsToCsv(records: InquiryRecord[], getStatusLabel: (s
       r.specialRequirements ?? '',
       r.message,
     ]
-      .map(escapeCsvCell)
+      .map(sanitizeCsvCell)
       .join(',');
   });
 
-  const csv = [headers.map(escapeCsvCell).join(','), ...rows].join('\r\n');
+  const csv = [headers.map(sanitizeCsvCell).join(','), ...rows].join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -177,12 +168,13 @@ export function exportBookingsToCsv(records: InquiryRecord[], getStatusLabel: (s
   URL.revokeObjectURL(url);
 }
 
-export function exportBookingToPdf(
+export async function exportBookingToPdf(
   inq: InquiryRecord,
   settings: SiteSettings,
   statusLabel: string,
   includeInternalAdmin = false,
-) {
+): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();

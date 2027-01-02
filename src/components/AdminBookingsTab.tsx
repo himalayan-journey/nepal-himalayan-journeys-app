@@ -32,6 +32,10 @@ import {
   NotificationLogEntry,
   PaymentRecord,
 } from '../types';
+import { isAdministratorRole, logAdminActivity } from '../lib/adminRbac';
+import { deriveBookingPriceStatus } from '../lib/financeCalculations';
+import { formatMoney } from '../lib/currency';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminBookingsTabProps {
   inquiries: InquiryRecord[];
@@ -45,8 +49,11 @@ function makeShortId(): string {
 }
 
 export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: AdminBookingsTabProps) {
-  const { settings, user, t } = useApp();
+  const { settings, user, adminRole, masterRepo, t } = useApp();
+  const canDeleteBookings = isAdministratorRole(adminRole);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<InquiryRecord | null>(null);
+  const [assigneeEmailDraft, setAssigneeEmailDraft] = useState('');
 
   // Filters
   const [search, setSearch] = useState('');
@@ -81,9 +88,25 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
   const openManage = (inq: InquiryRecord) => {
     setSelectedId(inq.id);
     setNotesDraft(inq.internalNotes ?? '');
-    setQuoteAmount(inq.quotationAmountNpr ? String(inq.quotationAmountNpr) : '');
-    setQuoteCurrency(inq.quotationCurrency ?? 'NPR');
+    const matchedPkg = masterRepo.resolvePackage({
+      id: inq.packageId,
+      code: inq.packageCode,
+      slug: inq.packageSlug,
+      title: inq.packageTitle,
+    });
+    const approved = masterRepo.getApprovedPricingForBooking(matchedPkg, inq.quotationCurrency ?? 'NPR');
+    if (inq.quotationAmountNpr) {
+      setQuoteAmount(String(inq.quotationAmountNpr));
+      setQuoteCurrency(inq.quotationCurrency ?? approved.currency);
+    } else if (approved.hasApprovedPrice) {
+      setQuoteAmount(String(approved.unitPrice));
+      setQuoteCurrency(approved.currency);
+    } else {
+      setQuoteAmount('');
+      setQuoteCurrency(inq.quotationCurrency ?? approved.currency);
+    }
     setQuoteSummary(inq.quotationSummary ?? '');
+    setAssigneeEmailDraft(inq.assignedAdminEmail ?? '');
     setPayAmount('');
     setPayRef('');
     setPayNote('');
@@ -148,18 +171,75 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
   const handleStatusChange = async (inq: InquiryRecord, nextStatus: InquiryStatus) => {
     const nextLabel = statusLabel(nextStatus);
     const prevComms = inq.communications ?? [];
+    const nowIso = new Date().toISOString();
     const entry: CommunicationEntry = {
       id: makeShortId(),
       type: 'status_change',
       summary: `Status changed to ${nextLabel}`,
-      timestamp: new Date().toISOString(),
+      timestamp: nowIso,
+      actor: user?.email || 'admin',
+    };
+    const patch: Record<string, unknown> = {
+      status: nextStatus,
+      communications: [...prevComms, entry].slice(-80),
+    };
+    if (nextStatus === 'confirmed' && !inq.confirmedAt) {
+      patch.confirmedAt = nowIso.slice(0, 10);
+    }
+    await updateFields(
+      inq,
+      patch,
+      t('admin.bookingsCms.messages.statusSaved', { status: nextLabel }),
+    );
+    void logAdminActivity({
+      actorUid: user?.uid,
+      actorEmail: user?.email,
+      actorRole: adminRole,
+      action: 'status_change',
+      module: 'bookings',
+      targetId: inq.id,
+      targetLabel: inq.referenceCode,
+      summary: `Changed booking ${inq.referenceCode} status to ${nextLabel}`,
+    });
+  };
+
+  const handleAssignAdmin = async (assignEmailRaw: string, assignUid?: string) => {
+    if (!selected) return;
+    const cleanEmail = sanitizeString(assignEmailRaw.trim(), 160);
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return onError('Please enter a valid admin email address to assign.');
+    }
+    const nowIso = new Date().toISOString();
+    const entry: CommunicationEntry = {
+      id: makeShortId(),
+      type: 'note',
+      subject: 'Assignment Updated',
+      summary: cleanEmail ? `Assigned to ${cleanEmail}` : 'Booking unassigned',
+      timestamp: nowIso,
       actor: user?.email || 'admin',
     };
     await updateFields(
-      inq,
-      { status: nextStatus, communications: [...prevComms, entry].slice(-80) },
-      t('admin.bookingsCms.messages.statusSaved', { status: nextLabel }),
+      selected,
+      {
+        assignedAdminUid: cleanEmail ? (assignUid || (cleanEmail === user?.email ? user.uid : '')) : '',
+        assignedAdminEmail: cleanEmail,
+        assignedAt: cleanEmail ? nowIso.slice(0, 10) : '',
+        communications: [...(selected.communications ?? []), entry].slice(-80),
+      },
+      cleanEmail ? `Assigned to ${cleanEmail}` : 'Assignment cleared',
     );
+    void logAdminActivity({
+      actorUid: user?.uid,
+      actorEmail: user?.email,
+      actorRole: adminRole,
+      action: 'update',
+      module: 'bookings',
+      targetId: selected.id,
+      targetLabel: selected.referenceCode,
+      summary: cleanEmail
+        ? `Assigned booking ${selected.referenceCode} to ${cleanEmail}`
+        : `Cleared admin assignment on booking ${selected.referenceCode}`,
+    });
   };
 
   const handleSaveNotes = async () => {
@@ -173,30 +253,60 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
 
   const handleSaveQuotation = async () => {
     if (!selected) return;
-    const amt = Math.max(0, Number(quoteAmount) || 0);
+    const amt = Number(quoteAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return onError('Please enter a valid quotation amount greater than 0.');
+    }
     const summary = sanitizeString(quoteSummary, 2500);
     const nowIso = new Date().toISOString();
     const prevComms = selected.communications ?? [];
+    const matchedPkg = masterRepo.resolvePackage({
+      id: selected.packageId,
+      code: selected.packageCode,
+      slug: selected.packageSlug,
+      title: selected.packageTitle,
+    });
     const entry: CommunicationEntry = {
       id: makeShortId(),
       type: 'note',
       subject: 'Quotation Saved',
-      summary: `Quotation saved: ${quoteCurrency} ${amt.toLocaleString()}${summary ? ` — ${summary.slice(0, 120)}` : ''}`,
+      summary: `Confirmed quotation saved: ${formatMoney(amt, quoteCurrency)}${summary ? ` — ${summary.slice(0, 120)}` : ''}`,
       timestamp: nowIso,
       actor: user?.email || 'admin',
     };
+    const patch: Record<string, unknown> = {
+      quotationAmountNpr: Math.round(amt * 100) / 100,
+      quotationCurrency: quoteCurrency,
+      quotationSummary: summary,
+      quotationSentAt: nowIso.slice(0, 10),
+      priceStatus: deriveBookingPriceStatus({ quotationAmount: amt }),
+      status: 'quotation_sent',
+      communications: [...prevComms, entry].slice(-80),
+    };
+    if (matchedPkg) {
+      patch.packageId = matchedPkg.id;
+      if (matchedPkg.packageCode) patch.packageCode = matchedPkg.packageCode;
+      patch.packageSlug = matchedPkg.slug;
+      patch.packageTitle = matchedPkg.title;
+      if (Number.isFinite(matchedPkg.durationDays) && matchedPkg.durationDays > 0) {
+        patch.packageDurationDays = matchedPkg.durationDays;
+      }
+    }
     await updateFields(
       selected,
-      {
-        quotationAmountNpr: amt,
-        quotationCurrency: quoteCurrency,
-        quotationSummary: summary,
-        quotationSentAt: nowIso.slice(0, 10),
-        status: 'quotation_sent',
-        communications: [...prevComms, entry].slice(-80),
-      },
+      patch,
       t('admin.bookingsCms.messages.quoteSaved'),
     );
+    void logAdminActivity({
+      actorUid: user?.uid,
+      actorEmail: user?.email,
+      actorRole: adminRole,
+      action: 'update',
+      module: 'bookings',
+      targetId: selected.id,
+      targetLabel: selected.referenceCode,
+      summary: `Saved quotation ${formatMoney(amt, quoteCurrency)} for ${selected.referenceCode}`,
+    });
   };
 
   const handleTriggerNotification = async (event: NotificationEventType, label: string) => {
@@ -297,10 +407,26 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
   };
 
   const handleDelete = async (inq: InquiryRecord) => {
+    if (!canDeleteBookings) {
+      onError('Only administrators can permanently delete booking records.');
+      setPendingDelete(null);
+      return;
+    }
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'inquiries', inq.id));
+      await logAdminActivity({
+        actorUid: user?.uid,
+        actorEmail: user?.email,
+        actorRole: adminRole,
+        action: 'delete',
+        module: 'bookings',
+        targetId: inq.id,
+        targetLabel: inq.referenceCode || inq.email,
+        summary: `Deleted booking inquiry ${inq.referenceCode || inq.id} (${inq.email})`,
+      });
       if (selectedId === inq.id) setSelectedId(null);
+      setPendingDelete(null);
       await onReload();
       onFlash(t('admin.notices.deleted'));
     } catch (err) {
@@ -312,6 +438,16 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
 
   const handleExportCsv = () => {
     exportBookingsToCsv(filtered, statusLabel);
+    void logAdminActivity({
+      actorUid: user?.uid,
+      actorEmail: user?.email,
+      actorRole: adminRole,
+      action: 'export',
+      module: 'bookings',
+      targetId: 'bookings-csv',
+      targetLabel: 'Bookings CSV',
+      summary: `Exported ${filtered.length} booking/inquiry records to CSV`,
+    });
     onFlash(t('admin.bookingsCms.messages.csvExported', { count: filtered.length }));
   };
 
@@ -438,9 +574,13 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => {
-                  exportBookingToPdf(selected, settings, statusLabel(selected.status), true);
-                  onFlash(t('admin.bookingsCms.messages.pdfExported', { ref: selected.referenceCode }));
+                onClick={async () => {
+                  try {
+                    await exportBookingToPdf(selected, settings, statusLabel(selected.status), true);
+                    onFlash(t('admin.bookingsCms.messages.pdfExported', { ref: selected.referenceCode }));
+                  } catch (err) {
+                    onError(err instanceof Error ? err.message : 'PDF export failed');
+                  }
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#1C201E]/25 bg-white hover:bg-[#FAF8F4] cursor-pointer"
               >
@@ -465,12 +605,47 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
                 {t('admin.bookingsCms.sections.customerDetails')}
               </p>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
-                {selected.packageTitle && (
-                  <>
-                    <dt className="text-[#5A625D]">Package</dt>
-                    <dd className="font-medium text-[#1C201E]">{selected.packageTitle}</dd>
-                  </>
-                )}
+                {(selected.packageTitle || selected.packageId || selected.packageCode) && (() => {
+                  const canonicalPkg = masterRepo.resolvePackage({
+                    id: selected.packageId,
+                    code: selected.packageCode,
+                    slug: selected.packageSlug,
+                    title: selected.packageTitle,
+                  });
+                  const dur = selected.packageDurationDays ?? canonicalPkg?.durationDays;
+                  const priceState = deriveBookingPriceStatus({
+                    quotationAmount: selected.quotationAmountNpr,
+                    approvedUnitPrice: selected.approvedUnitPrice ?? canonicalPkg?.indicativePriceNpr,
+                  });
+                  return (
+                    <>
+                      <dt className="text-[#5A625D]">Package</dt>
+                      <dd className="font-medium text-[#1C201E]">
+                        {canonicalPkg?.title || selected.packageTitle}
+                        {(canonicalPkg?.packageCode || selected.packageCode) && (
+                          <span className="ml-1.5 font-mono text-[10px] text-[#5A625D]">
+                            ({canonicalPkg?.packageCode || selected.packageCode})
+                          </span>
+                        )}
+                        {dur ? <span className="block text-[11px] text-[#5A625D]">{dur} Days</span> : null}
+                      </dd>
+                      <dt className="text-[#5A625D]">Pricing Status</dt>
+                      <dd className="font-medium">
+                        {priceState === 'confirmed' ? (
+                          <span className="text-[#1A3C2F]">
+                            Confirmed Quote ({formatMoney(selected.quotationAmountNpr || 0, selected.quotationCurrency || 'NPR')})
+                          </span>
+                        ) : priceState === 'estimated' ? (
+                          <span className="text-[#9A6B1A]">
+                            Estimated Only ({formatMoney(selected.approvedUnitPrice ?? canonicalPkg?.indicativePriceNpr ?? 0, selected.approvedPriceCurrency ?? canonicalPkg?.priceCurrency ?? 'NPR')} / pax)
+                          </span>
+                        ) : (
+                          <span className="text-[#5A625D]">Price on Request</span>
+                        )}
+                      </dd>
+                    </>
+                  );
+                })()}
                 {selected.preferredDestination && (
                   <>
                     <dt className="text-[#5A625D]">Destination</dt>
@@ -568,6 +743,54 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
                     ))}
                   </select>
                 </label>
+                {selected.confirmedAt && (
+                  <p className="text-xs text-[#1A3C2F] tabular-nums">
+                    Confirmed on {selected.confirmedAt}
+                  </p>
+                )}
+              </div>
+
+              {/* Admin Assignment */}
+              <div className="bg-white border border-[#1C201E]/10 p-5 space-y-2.5">
+                <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4D6B]">
+                  Assigned Admin
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    type="email"
+                    value={assigneeEmailDraft}
+                    onChange={(e) => setAssigneeEmailDraft(e.target.value)}
+                    placeholder="admin@example.com"
+                    className="flex-1 border border-[#1C201E]/20 px-3 py-1.5 text-xs"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleAssignAdmin(assigneeEmailDraft)}
+                    className="px-3 py-1.5 text-xs font-medium bg-[#1A3C2F] text-white cursor-pointer disabled:opacity-60"
+                  >
+                    Save
+                  </button>
+                  {user?.email && selected.assignedAdminEmail !== user.email && (
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setAssigneeEmailDraft(user.email || '');
+                        void handleAssignAdmin(user.email || '', user.uid);
+                      }}
+                      className="px-3 py-1.5 text-xs font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-[#F5F2EC] cursor-pointer disabled:opacity-60"
+                    >
+                      Assign to me
+                    </button>
+                  )}
+                </div>
+                {selected.assignedAdminEmail && (
+                  <p className="text-xs text-[#5A625D]">
+                    Currently assigned to <span className="font-medium text-[#1C201E]">{selected.assignedAdminEmail}</span>
+                    {selected.assignedAt ? ` (${selected.assignedAt})` : ''}
+                  </p>
+                )}
               </div>
 
               {/* Internal Notes */}
@@ -855,17 +1078,19 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
             </div>
           </div>
 
-          <div className="flex justify-end pt-2 border-t border-[#1C201E]/10">
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => handleDelete(selected)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {t('admin.bookingsCms.actions.delete')}
-            </button>
-          </div>
+          {canDeleteBookings && (
+            <div className="flex justify-end pt-2 border-t border-[#1C201E]/10">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPendingDelete(selected)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {t('admin.bookingsCms.actions.delete')}
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -916,29 +1141,51 @@ export function AdminBookingsTab({ inquiries, onReload, onFlash, onError }: Admi
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    exportBookingToPdf(inq, settings, statusLabel(inq.status), true);
-                    onFlash(t('admin.bookingsCms.messages.pdfExported', { ref: inq.referenceCode }));
+                  onClick={async () => {
+                    try {
+                      await exportBookingToPdf(inq, settings, statusLabel(inq.status), true);
+                      onFlash(t('admin.bookingsCms.messages.pdfExported', { ref: inq.referenceCode }));
+                    } catch (err) {
+                      onError(err instanceof Error ? err.message : 'PDF export failed');
+                    }
                   }}
                   className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium border border-[#1C201E]/25 bg-white hover:bg-[#F5F2EC] cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
                   PDF
                 </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => handleDelete(inq)}
-                  aria-label={t('admin.inquiries.deleteAria')}
-                  className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                {canDeleteBookings && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => setPendingDelete(inq)}
+                    aria-label={t('admin.inquiries.deleteAria')}
+                    className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete ${pendingDelete.referenceCode}?` : undefined}
+        message={
+          pendingDelete
+            ? `This will permanently remove the booking inquiry for ${pendingDelete.fullName} (${pendingDelete.email}). This action cannot be undone.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) void handleDelete(pendingDelete);
+        }}
+      />
     </div>
   );
 }

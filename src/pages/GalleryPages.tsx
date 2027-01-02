@@ -26,6 +26,8 @@ export function PhotoGalleryPage() {
     title: t('meta.gallery.title'),
     description: t('meta.gallery.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: photos[0]?.mediaUrl || settings.seoDefaultImage,
   });
 
   const filtered = photos.filter((p) => {
@@ -136,7 +138,7 @@ export function PhotoGalleryPage() {
               <p className="text-xs text-[#1E4D6B] mb-1">
                 {lightbox.category} · {lightbox.location}
               </p>
-              <h3 className="font-display text-2xl text-[#1A3C2F]">{lightbox.title}</h3>
+              <h2 className="font-display text-2xl text-[#1A3C2F]">{lightbox.title}</h2>
               {lightbox.caption && (
                 <p className="text-sm text-[#5A625D] mt-2 leading-relaxed">{lightbox.caption}</p>
               )}
@@ -159,6 +161,8 @@ export function VideoGalleryPage() {
     title: t('meta.videos.title'),
     description: t('meta.videos.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   const isSafeEmbed = (url?: string) => {

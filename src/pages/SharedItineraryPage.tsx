@@ -11,7 +11,7 @@ import { ItineraryTimeline } from '../components/ItineraryTimeline';
 
 export function SharedItineraryPage() {
   const { slug } = useParams();
-  const { itineraries, packages, settings, isAdmin, t } = useApp();
+  const { itineraries, masterRepo, settings, isAdmin, t } = useApp();
   const [adminDraft, setAdminDraft] = useState<ItineraryTemplate | null>(null);
   const [checkedRemote, setCheckedRemote] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -49,6 +49,9 @@ export function SharedItineraryPage() {
     title: itinerary ? itinerary.title : t('itinerary.sharePage.notFoundTitle'),
     description: itinerary?.subtitle ?? itinerary?.overview ?? t('itinerary.sharePage.notFoundBody'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
+    noIndex: !itinerary || !itinerary.published,
   });
 
   if (!itinerary && !checkedRemote) {
@@ -78,17 +81,17 @@ export function SharedItineraryPage() {
     );
   }
 
-  const linkedPkg = itinerary.packageSlug
-    ? packages.find((p) => p.slug === itinerary.packageSlug)
+  const linkedPkg = itinerary.packageId || itinerary.packageSlug
+    ? masterRepo.resolvePackage({
+        id: itinerary.packageId,
+        slug: itinerary.packageSlug,
+      })
     : undefined;
-  const linkedPkgPath = linkedPkg
-    ? linkedPkg.category === 'trekking'
-      ? `/trekking/${linkedPkg.slug}`
-      : `/tour-packages/${linkedPkg.slug}`
-    : undefined;
+  const linkedPkgPath = linkedPkg ? masterRepo.getPackagePath(linkedPkg) : undefined;
 
   const handleCopyLink = async () => {
-    const shareUrl = `${window.location.origin}/itineraries/${itinerary.slug}`;
+    const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+    const shareUrl = `${window.location.origin}${base}/itineraries/${itinerary.slug}`;
     try {
       await navigator.clipboard.writeText(shareUrl);
       setCopied(true);
@@ -106,7 +109,7 @@ export function SharedItineraryPage() {
   };
 
   const handleExportPdf = () => {
-    exportItineraryToPdf({
+    void exportItineraryToPdf({
       title: itinerary.title,
       subtitle: itinerary.subtitle,
       region: itinerary.region,

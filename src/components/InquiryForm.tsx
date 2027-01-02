@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { doc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { CheckCircle2, Download, MessageCircle, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/firebase';
@@ -6,6 +6,13 @@ import { useApp } from '../context/AppContext';
 import { generateReferenceCode, isValidEmail, sanitizeString } from '../lib/firestoreValidation';
 import { trackConversion } from '../lib/analytics';
 import { buildWhatsAppUrl, exportBookingToPdf } from '../lib/bookingUtils';
+import {
+  buildBookingFingerprint,
+  deriveBookingPriceStatus,
+  isDuplicateBookingFingerprint,
+  validateBookingDates,
+} from '../lib/financeCalculations';
+import { formatMoney } from '../lib/currency';
 import { InquiryRecord, InquiryType, TourFormatChoice } from '../types';
 
 interface InquiryFormProps {
@@ -30,6 +37,7 @@ const ACC_KEYS = ['flexible', 'teahouse', 'boutique', 'luxury'] as const;
 const TRANSPORT_KEYS = ['flexible', 'privateVehicle', 'touristCoach', 'domesticFlight'] as const;
 
 const COOLDOWN_KEY = 'nhj_last_inquiry_ts';
+const RECENT_FINGERPRINTS_KEY = 'nhj_recent_inquiry_fingerprints';
 const COOLDOWN_MS = 20_000;
 
 function generateChallenge(): { a: number; b: number } {
@@ -40,7 +48,7 @@ function generateChallenge(): { a: number; b: number } {
 }
 
 export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps) {
-  const { settings, packages, t } = useApp();
+  const { settings, packages, masterRepo, t } = useApp();
 
   // Shared customer details
   const [fullName, setFullName] = useState('');
@@ -81,6 +89,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   const [challengeInput, setChallengeInput] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<InquiryRecord | null>(null);
 
@@ -89,6 +98,15 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   }, [defaultPackageTitle]);
 
   const totalBookingTravelers = Math.max(1, (Number(adultsCount) || 0) + (Number(childrenCount) || 0));
+
+  const selectedPackage = useMemo(
+    () => (packageTitle ? masterRepo.resolvePackage({ title: packageTitle }) : undefined),
+    [packageTitle, masterRepo],
+  );
+  const selectedPackagePricing = useMemo(
+    () => (selectedPackage ? masterRepo.getApprovedPricingForBooking(selectedPackage) : undefined),
+    [selectedPackage, masterRepo],
+  );
 
   const toggleInterest = (key: string) => {
     setInterests((prev) =>
@@ -117,6 +135,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current) return;
     setErrorMsg('');
 
     // Honeypot silent drop for bots
@@ -153,16 +172,18 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
       setErrorMsg(t('forms.validation.whatsapp'));
       return;
     }
-    if ((travelDate && travelDate < todayIso) || (altTravelDate && altTravelDate < todayIso)) {
-      setErrorMsg(t('forms.validation.pastDate'));
+    const dateCheck = validateBookingDates({
+      travelDate,
+      altTravelDate,
+      travelEndDate: mode === 'custom_trip' ? travelEndDate : undefined,
+      todayIso,
+    });
+    if (!dateCheck.valid) {
+      setErrorMsg(dateCheck.errors[0]);
       return;
     }
     if (mode === 'booking' && (Number(adultsCount) || 0) < 1) {
       setErrorMsg(t('forms.validation.adults'));
-      return;
-    }
-    if (mode === 'custom_trip' && travelDate && travelEndDate && travelEndDate < travelDate) {
-      setErrorMsg(t('forms.validation.dateOrder'));
       return;
     }
     if (message.trim().length < 5) {
@@ -174,6 +195,27 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
       return;
     }
 
+    // Duplicate submission fingerprint check (same email + package + travel date within 5 minutes)
+    const matchedForCheck = mode === 'booking' ? masterRepo.resolvePackage({ title: packageTitle }) : undefined;
+    const fingerprint = buildBookingFingerprint({
+      mode,
+      email,
+      packageRef: matchedForCheck?.id || packageTitle || preferredDestination || subject || 'general',
+      travelDate,
+    });
+    let recentFingerprints: Array<{ fingerprint: string; ts: number }> = [];
+    try {
+      const raw = localStorage.getItem(RECENT_FINGERPRINTS_KEY);
+      if (raw) recentFingerprints = JSON.parse(raw);
+    } catch {
+      recentFingerprints = [];
+    }
+    if (isDuplicateBookingFingerprint(recentFingerprints, fingerprint)) {
+      setErrorMsg(t('forms.validation.duplicateRecent'));
+      return;
+    }
+
+    submitLockRef.current = true;
     setSubmitting(true);
     const referenceCode = generateReferenceCode(
       mode === 'booking' ? 'BKQ' : mode === 'custom_trip' ? 'CTP' : 'CNT',
@@ -194,7 +236,30 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
     };
 
     if (mode === 'booking') {
-      payload.packageTitle = sanitizeString(packageTitle || t('forms.defaultPackageTitle'), 160);
+      const matchedPkg = masterRepo.resolvePackage({ title: packageTitle });
+      const approved = masterRepo.getApprovedPricingForBooking(matchedPkg);
+      if (matchedPkg) {
+        payload.packageId = sanitizeString(matchedPkg.id, 128);
+        if (matchedPkg.packageCode) {
+          payload.packageCode = sanitizeString(matchedPkg.packageCode, 40);
+        }
+        payload.packageSlug = sanitizeString(matchedPkg.slug, 120);
+        if (Number.isFinite(matchedPkg.durationDays) && matchedPkg.durationDays > 0) {
+          payload.packageDurationDays = matchedPkg.durationDays;
+        }
+      }
+      payload.packageTitle = sanitizeString(
+        matchedPkg?.title || packageTitle || t('forms.defaultPackageTitle'),
+        160,
+      );
+      if (approved.hasApprovedPrice && approved.unitPrice > 0) {
+        payload.approvedUnitPrice = approved.unitPrice;
+        payload.approvedPriceCurrency = approved.currency;
+      }
+      payload.priceVerifiedSnapshot = Boolean(matchedPkg?.priceVerified);
+      payload.priceStatus = deriveBookingPriceStatus({
+        approvedUnitPrice: approved.hasApprovedPrice ? approved.unitPrice : undefined,
+      });
       payload.travelDate = sanitizeString(travelDate, 40);
       payload.altTravelDate = sanitizeString(altTravelDate, 40);
       payload.adultsCount = Math.max(1, Math.min(50, Number(adultsCount) || 1));
@@ -215,13 +280,21 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
       payload.accommodationPref = sanitizeString(accommodationPref, 120);
       payload.transportPref = sanitizeString(transportPref, 120);
       payload.specialRequirements = sanitizeString(specialRequirements, 1500);
+      payload.priceStatus = 'on_request';
     } else {
       payload.subject = sanitizeString(subject || t('forms.defaultSubject'), 160);
     }
 
     try {
       await setDoc(doc(db, 'inquiries', docId), payload);
-      localStorage.setItem(COOLDOWN_KEY, String(Date.now()));
+      const now = Date.now();
+      localStorage.setItem(COOLDOWN_KEY, String(now));
+      const trimmedRecent = recentFingerprints
+        .filter((item) => now - item.ts < 5 * 60 * 1000)
+        .slice(-10);
+      trimmedRecent.push({ fingerprint, ts: now });
+      localStorage.setItem(RECENT_FINGERPRINTS_KEY, JSON.stringify(trimmedRecent));
+
       trackConversion('inquiry_submit', {
         inquiry_type: mode,
         reference_code: referenceCode,
@@ -235,6 +308,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
       console.error('Inquiry submission failed:', err);
       setErrorMsg(t('forms.validation.submitFailed'));
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -289,9 +363,9 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
         <div className="pt-2 flex flex-wrap gap-3">
           <button
             type="button"
-            onClick={() =>
-              exportBookingToPdf(submittedRecord, settings, t('forms.receipt.statusValue'), false)
-            }
+            onClick={() => {
+              void exportBookingToPdf(submittedRecord, settings, t('forms.receipt.statusValue'), false);
+            }}
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F] bg-white hover:bg-[#FAF8F4] cursor-pointer"
           >
             <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -323,7 +397,11 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       {errorMsg && (
-        <div role="alert" className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#991B1B] px-4 py-3 text-sm">
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="bg-[#FEF2F2] border border-[#DC2626]/30 text-[#991B1B] px-4 py-3 text-sm"
+        >
           {errorMsg}
         </div>
       )}
@@ -420,10 +498,56 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                 <option value="">{t('forms.placeholders.generalPackage')}</option>
                 {packages.map((p) => (
                   <option key={p.id} value={p.title}>
-                    {p.title}
+                    {p.packageCode ? `[${p.packageCode}] ` : ''}{p.title}
                   </option>
                 ))}
               </select>
+              {selectedPackage && (
+                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-[#1A3C2F]">
+                      {selectedPackage.title}
+                      {selectedPackage.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
+                    </p>
+                    <p className="text-[#5A625D]">
+                      {selectedPackage.durationNights
+                        ? t('forms.bookingSummary.daysNights', {
+                            days: selectedPackage.durationDays,
+                            nights: selectedPackage.durationNights,
+                          })
+                        : t('forms.bookingSummary.daysOnly', { days: selectedPackage.durationDays })}
+                      {selectedPackage.region ? ` · ${selectedPackage.region}` : ''}
+                    </p>
+                  </div>
+                  <div className="text-right tabular-nums">
+                    {selectedPackagePricing?.hasApprovedPrice ? (
+                      <>
+                        <p className="font-semibold text-[#1A3C2F]">
+                          {t('forms.bookingSummary.estPerPerson', {
+                            price: formatMoney(
+                              selectedPackagePricing.unitPrice,
+                              selectedPackagePricing.currency,
+                            ),
+                          })}
+                        </p>
+                        <p className="text-[#5A625D]">
+                          {t('forms.bookingSummary.estTotal', {
+                            count: totalBookingTravelers,
+                            price: formatMoney(
+                              selectedPackagePricing.unitPrice * totalBookingTravelers,
+                              selectedPackagePricing.currency,
+                            ),
+                          })}
+                        </p>
+                      </>
+                    ) : (
+                      <p className="font-medium text-[#9A6B1A]">
+                        {t('forms.bookingSummary.priceOnRequest')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
             </label>
             <label className="block">
               <span className="text-sm font-medium text-[#1C201E] block mb-1.5">{t('forms.labels.travelDate')}</span>
@@ -645,8 +769,9 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                   <button
                     key={key}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => toggleInterest(key)}
-                    className={`px-3 py-1.5 text-xs font-medium border transition-colors cursor-pointer ${
+                    className={`min-h-[40px] px-3.5 py-2 text-xs font-medium border transition-colors cursor-pointer ${
                       active
                         ? 'bg-[#1A3C2F] text-white border-[#1A3C2F]'
                         : 'bg-white text-[#1C201E] border-[#1C201E]/20 hover:border-[#1A3C2F]'
@@ -726,7 +851,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
         <button
           type="submit"
           disabled={submitting}
-          className="px-6 py-3 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] disabled:opacity-60 transition-colors cursor-pointer"
+          className="nhj-btn-primary px-6 py-3 min-h-[44px]"
         >
           {submitting ? t('forms.submit.submitting') : t(`forms.submit.${mode}`)}
         </button>

@@ -109,8 +109,18 @@ export function Header() {
         setOpenMenu(null);
       }
     };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenu(null);
+        setMobileOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, []);
 
   return (
@@ -149,7 +159,7 @@ export function Header() {
             to="/"
             onClick={handleHomeClick}
             aria-current={isHomeActive ? 'page' : undefined}
-            className={`py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F] ${
+            className={`py-2 whitespace-nowrap transition-colors ${
               isHomeActive
                 ? 'text-[#1A3C2F]'
                 : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
@@ -160,11 +170,11 @@ export function Header() {
 
           {NAV_GROUPS.map((group) => {
             const isOpen = openMenu === group.labelKey;
-            const isGroupActive = group.items.some(
-              (item) =>
-                location.pathname === item.to ||
-                location.pathname.startsWith(`${item.to}/`),
-            );
+            const isGroupActive = group.items.some((item) => {
+              const basePath = item.to.split('?')[0];
+              if (!basePath || basePath === '/') return false;
+              return location.pathname === basePath || location.pathname.startsWith(`${basePath}/`);
+            });
             return (
               <div
                 key={group.labelKey}
@@ -176,7 +186,8 @@ export function Header() {
                   type="button"
                   onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
                   aria-expanded={isOpen}
-                  className={`flex items-center gap-1 py-2 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F] ${
+                  aria-haspopup="true"
+                  className={`flex items-center gap-1 py-2 whitespace-nowrap transition-colors cursor-pointer ${
                     isGroupActive
                       ? 'text-[#1A3C2F]'
                       : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
@@ -220,7 +231,7 @@ export function Header() {
         <div className="flex items-center gap-3 shrink-0">
           <Link
             to="/custom-trip"
-            className="hidden sm:inline-flex items-center justify-center text-center px-5 py-2.5 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1A3C2F]"
+            className="hidden sm:inline-flex items-center justify-center text-center whitespace-nowrap min-h-[42px] px-5 py-2.5 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors"
           >
             {t('common.planYourTrip')}
           </Link>
@@ -229,27 +240,31 @@ export function Header() {
             onClick={() => setMobileOpen(!mobileOpen)}
             aria-label={mobileOpen ? t('nav.closeMenu') : t('nav.openMenu')}
             aria-expanded={mobileOpen}
-            className="lg:hidden p-2.5 -mr-2 text-[#1C201E] hover:bg-[#F5F2EC] transition-colors cursor-pointer"
+            aria-controls="mobile-nav-drawer"
+            className="lg:hidden min-w-[44px] min-h-[44px] flex items-center justify-center -mr-2 text-[#1C201E] hover:bg-[#F5F2EC] transition-colors cursor-pointer"
           >
-            {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            {mobileOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
           </button>
         </div>
       </div>
 
       {/* Responsive Mobile Navigation Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden absolute inset-x-0 top-full h-[calc(100dvh-4rem)] bg-white overflow-y-auto border-t border-[#1C201E]/10 z-50">
+        <div
+          id="mobile-nav-drawer"
+          className="lg:hidden absolute inset-x-0 top-full h-[calc(100dvh-4rem)] bg-white overflow-y-auto border-t border-[#1C201E]/10 z-50"
+        >
           <div className="px-6 py-6 space-y-6">
             <div className="flex flex-col gap-3 pb-5 border-b border-[#1C201E]/10">
               <Link
                 to="/custom-trip"
-                className="w-full text-center px-5 py-3 text-sm font-medium bg-[#1A3C2F] text-white"
+                className="w-full min-h-[44px] flex items-center justify-center text-center px-5 py-3 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] transition-colors"
               >
                 {t('common.planYourTrip')}
               </Link>
               <Link
                 to="/booking"
-                className="w-full text-center px-5 py-3 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F]"
+                className="w-full min-h-[44px] flex items-center justify-center text-center px-5 py-3 text-sm font-medium border border-[#1A3C2F] text-[#1A3C2F] hover:bg-[#F5F2EC] transition-colors"
               >
                 {t('common.requestInquiry')}
               </Link>
@@ -260,7 +275,7 @@ export function Header() {
                 to="/"
                 onClick={handleHomeClick}
                 aria-current={isHomeActive ? 'page' : undefined}
-                className={`block py-1 font-display text-sm font-semibold transition-colors ${
+                className={`flex items-center min-h-[44px] font-display text-sm font-semibold transition-colors ${
                   isHomeActive
                     ? 'text-[#1A3C2F]'
                     : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
@@ -275,12 +290,12 @@ export function Header() {
                 <p className="font-display text-sm font-semibold text-[#1A3C2F] mb-2">
                   {t(group.labelKey)}
                 </p>
-                <div className="grid grid-cols-1 gap-1">
+                <div className="grid grid-cols-1 gap-0.5">
                   {group.items.map((item) => (
                     <Link
                       key={item.to + item.key}
                       to={item.to}
-                      className="py-2 text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
+                      className="flex items-center min-h-[44px] text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
                     >
                       {t(`nav.items.${item.key}.label`)}
                     </Link>

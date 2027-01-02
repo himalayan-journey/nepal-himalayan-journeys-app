@@ -20,8 +20,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -35,7 +35,7 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
           const indexHtml = path.join(distDir, 'index.html');
           const fallback404 = path.join(distDir, '404.html');
           if (fs.existsSync(indexHtml)) {
@@ -52,7 +52,7 @@ export default defineConfig(() => {
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     build: {
@@ -63,6 +63,7 @@ export default defineConfig(() => {
             if (id.includes('node_modules/firebase')) return 'vendor-firebase';
             if (id.includes('node_modules/leaflet')) return 'vendor-leaflet';
             if (id.includes('node_modules/jspdf')) return 'vendor-jspdf';
+            if (id.includes('node_modules/xlsx')) return 'vendor-xlsx';
             if (id.includes('node_modules/react-router')) return 'vendor-router';
           },
         },

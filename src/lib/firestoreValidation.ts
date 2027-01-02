@@ -43,7 +43,12 @@ export function resolveAssetUrl(raw?: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
   if (/^(https?:|data:|blob:)/i.test(trimmed)) return trimmed;
-  const base = (import.meta.env.BASE_URL || '/').replace(/\/+$/, '');
+  const viteBase =
+    typeof import.meta !== 'undefined' &&
+    (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL
+      ? (import.meta as unknown as { env: { BASE_URL: string } }).env.BASE_URL
+      : '/';
+  const base = (viteBase || '/').replace(/\/+$/, '');
   if (!base || base === '/') return trimmed;
   if (trimmed.startsWith(`${base}/`) || trimmed === base) return trimmed;
   if (trimmed.startsWith('/')) return `${base}${trimmed}`;

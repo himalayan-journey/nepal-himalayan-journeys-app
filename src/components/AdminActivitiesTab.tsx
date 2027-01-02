@@ -25,6 +25,7 @@ import { IMAGES } from '../data/catalog';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeString, toSlug } from '../lib/firestoreValidation';
 import { AdventureActivity, AvailabilityStatus, CurrencyCode } from '../types';
+import { ConfirmDialog } from './ConfirmDialog';
 
 interface AdminActivitiesTabProps {
   usingLiveDatabase: boolean;
@@ -113,6 +114,7 @@ export function AdminActivitiesTab({
   const [activities, setActivities] = useState<AdventureActivity[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<AdventureActivity | null>(null);
 
   const [editingDoc, setEditingDoc] = useState<AdventureActivity | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -319,6 +321,7 @@ export function AdminActivitiesTab({
     setBusy(true);
     try {
       await deleteDoc(doc(db, 'adventureActivities', act.id));
+      setPendingDelete(null);
       await loadAllActivities();
       await refreshPublicContent();
       onFlash(t('admin.activitiesCms.messages.deleted', { name: act.name }));
@@ -834,7 +837,7 @@ export function AdminActivitiesTab({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => handleDelete(act)}
+                  onClick={() => setPendingDelete(act)}
                   aria-label={t('admin.activitiesCms.actions.deleteAria', { name: act.name })}
                   className="p-1.5 text-[#991B1B] hover:bg-[#FEF2F2] cursor-pointer"
                 >
@@ -845,6 +848,22 @@ export function AdminActivitiesTab({
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title={pendingDelete ? `Delete "${pendingDelete.name}"?` : undefined}
+        message={
+          pendingDelete
+            ? `This will permanently delete the adventure activity "${pendingDelete.name}". Consider archiving it instead if you may need it later.`
+            : undefined
+        }
+        destructive
+        busy={busy}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (pendingDelete) void handleDelete(pendingDelete);
+        }}
+      />
     </div>
   );
 }

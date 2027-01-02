@@ -1,15 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Search, ShieldAlert, X } from 'lucide-react';
+import { ArrowRight, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { TREKKING_REGION_GROUPS } from '../data/trekkingCatalog';
 import { buildBreadcrumbJsonLd, usePageSeo } from '../lib/seo';
-import { Breadcrumbs } from '../components/Breadcrumbs';
 import { PackageCard } from '../components/PackageCard';
+import { EmptyState, LoadingState, PageHeader, SafetyNotice } from '../components/ui/PublicUi';
 import { DifficultyLevel } from '../types';
 
 export function TrekkingHubPage() {
-  const { packages, settings, t } = useApp();
+  const { packages, settings, contentLoading, t } = useApp();
   const [searchParams] = useSearchParams();
   const [selectedRegion, setSelectedRegion] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -53,14 +53,12 @@ export function TrekkingHubPage() {
         if (q === 'short') {
           const isShort =
             (p.durationDays ?? 0) <= 7 ||
-            (p.subcategory ?? '').toLowerCase().includes('short') ||
-            p.title.toLowerCase().includes('poon') ||
-            p.title.toLowerCase().includes('mardi') ||
-            p.title.toLowerCase().includes('langtang');
+            (p.subcategory ?? '').toLowerCase().includes('short');
           if (!isShort) return false;
         } else {
           if (
             !p.title.toLowerCase().includes(q) &&
+            !(p.packageCode ?? '').toLowerCase().includes(q) &&
             !p.region.toLowerCase().includes(q) &&
             !(p.trekkingRegionGroup ?? '').toLowerCase().includes(q) &&
             !(p.shortDescription ?? '').toLowerCase().includes(q)
@@ -92,30 +90,25 @@ export function TrekkingHubPage() {
 
   return (
     <main className="max-w-7xl mx-auto px-6 sm:px-8 py-14 space-y-12">
-      <Breadcrumbs items={crumbs} />
-      <div className="max-w-3xl">
-        <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('trekking.eyebrow')}</p>
-        <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-          {t('trekking.title')}
-        </h1>
-        <p className="text-base text-[#5A625D] leading-relaxed">{t('trekking.subtitle')}</p>
-      </div>
+      <PageHeader
+        breadcrumbs={crumbs}
+        eyebrow={t('trekking.eyebrow')}
+        title={t('trekking.title')}
+        description={t('trekking.subtitle')}
+      />
 
-      {/* High-Altitude Safety Notice */}
-      <div className="bg-[#F5F2EC] border border-[#1C201E]/12 p-5 sm:p-6 flex items-start gap-3.5">
-        <ShieldAlert className="w-5 h-5 text-[#1A3C2F] shrink-0 mt-0.5" aria-hidden="true" />
-        <div className="space-y-1 text-sm">
-          <p className="font-semibold text-[#1A3C2F]">{t('trekking.safetyBannerTitle')}</p>
-          <p className="text-[#5A625D] leading-relaxed">{t('trekking.safetyBannerBody')}</p>
-        </div>
-      </div>
+      <SafetyNotice
+        title={t('trekking.safetyBannerTitle')}
+        body={t('trekking.safetyBannerBody')}
+      />
 
       {/* Region Tabs */}
       <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-[#1C201E]/10 pb-3 text-sm">
         <button
           type="button"
+          aria-pressed={selectedRegion === 'all'}
           onClick={() => setSelectedRegion('all')}
-          className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+          className={`min-h-[36px] pb-1 border-b-2 transition-colors cursor-pointer ${
             selectedRegion === 'all'
               ? 'border-[#1A3C2F] text-[#1A3C2F] font-medium'
               : 'border-transparent text-[#5A625D] hover:text-[#1C201E]'
@@ -129,8 +122,9 @@ export function TrekkingHubPage() {
             <button
               key={group}
               type="button"
+              aria-pressed={selectedRegion === group}
               onClick={() => setSelectedRegion(group)}
-              className={`pb-1 border-b-2 transition-colors cursor-pointer ${
+              className={`min-h-[36px] pb-1 border-b-2 transition-colors cursor-pointer ${
                 selectedRegion === group
                   ? 'border-[#1A3C2F] text-[#1A3C2F] font-medium'
                   : 'border-transparent text-[#5A625D] hover:text-[#1C201E]'
@@ -192,11 +186,28 @@ export function TrekkingHubPage() {
       </div>
 
       {/* Regional Sections */}
-      {grouped.length === 0 && ungrouped.length === 0 ? (
-        <div className="bg-[#F5F2EC] p-12 text-center space-y-3">
-          <h2 className="font-display text-2xl text-[#1A3C2F]">{t('trekking.emptyTitle')}</h2>
-          <p className="text-sm text-[#5A625D]">{t('trekking.emptyBody')}</p>
-        </div>
+      {contentLoading && allTreks.length === 0 ? (
+        <LoadingState label={t('common.loading')} />
+      ) : grouped.length === 0 && ungrouped.length === 0 ? (
+        <EmptyState
+          title={t('trekking.emptyTitle')}
+          description={t('trekking.emptyBody')}
+          action={
+            hasFilters ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedRegion('all');
+                  setSearch('');
+                  setDifficulty('all');
+                }}
+                className="nhj-btn-primary text-xs"
+              >
+                {t('packages.resetFilters')}
+              </button>
+            ) : undefined
+          }
+        />
       ) : (
         <div className="space-y-14">
           {grouped.map(({ group, items }) => (

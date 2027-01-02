@@ -5,6 +5,7 @@ import { db } from '../lib/firebase';
 import { useApp } from '../context/AppContext';
 import { sanitizeString } from '../lib/firestoreValidation';
 import { usePageSeo } from '../lib/seo';
+import { EmptyState, PageHeader } from '../components/ui/PublicUi';
 
 export function ReviewsPage() {
   const { approvedReviews, packages, settings, t } = useApp();
@@ -23,6 +24,8 @@ export function ReviewsPage() {
     title: t('meta.reviews.title'),
     description: t('meta.reviews.description'),
     brandName: settings.companyName,
+    canonicalBase: settings.siteCanonicalUrl,
+    image: settings.seoDefaultImage,
   });
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -83,13 +86,11 @@ export function ReviewsPage() {
   return (
     <main className="max-w-7xl mx-auto px-6 sm:px-8 py-14 grid grid-cols-1 lg:grid-cols-12 gap-14">
       <section className="lg:col-span-7 space-y-8">
-        <div>
-          <p className="text-xs text-[#1E4D6B] font-medium mb-2">{t('reviews.eyebrow')}</p>
-          <h1 className="font-display text-4xl sm:text-5xl text-[#1A3C2F] tracking-tight mb-4">
-            {t('reviews.title')}
-          </h1>
-          <p className="text-base text-[#5A625D] leading-relaxed">{t('reviews.subtitle')}</p>
-        </div>
+        <PageHeader
+          eyebrow={t('reviews.eyebrow')}
+          title={t('reviews.title')}
+          description={t('reviews.subtitle')}
+        />
 
         {approvedReviews.length > 0 ? (
           <div className="space-y-5">
@@ -118,10 +119,10 @@ export function ReviewsPage() {
             ))}
           </div>
         ) : (
-          <div className="bg-[#F5F2EC] border border-[#1C201E]/8 p-10 space-y-2">
-            <h2 className="font-display text-2xl text-[#1A3C2F]">{t('reviews.emptyTitle')}</h2>
-            <p className="text-sm text-[#5A625D] leading-relaxed">{t('reviews.emptyBody')}</p>
-          </div>
+          <EmptyState
+            title={t('reviews.emptyTitle')}
+            description={t('reviews.emptyBody')}
+          />
         )}
       </section>
 
@@ -231,12 +232,14 @@ export function ReviewsPage() {
                     <button
                       key={star}
                       type="button"
+                      aria-pressed={star === rating}
                       onClick={() => setRating(star)}
                       aria-label={t('reviews.rateAria', { star })}
-                      className="p-1 cursor-pointer"
+                      className="min-w-[40px] min-h-[40px] inline-flex items-center justify-center p-1 hover:bg-white transition-colors cursor-pointer"
                     >
                       <Star
                         className={`w-5 h-5 ${star <= rating ? 'fill-[#B45309] text-[#B45309]' : 'text-[#1C201E]/25'}`}
+                        aria-hidden="true"
                       />
                     </button>
                   ))}
@@ -258,7 +261,7 @@ export function ReviewsPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 px-4 text-sm font-medium bg-[#1A3C2F] text-white hover:bg-[#122920] disabled:opacity-60 transition-colors cursor-pointer"
+                className="w-full nhj-btn-primary py-3 min-h-[44px]"
               >
                 {submitting ? t('reviews.submitting') : t('reviews.submit')}
               </button>

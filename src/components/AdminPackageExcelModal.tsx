@@ -36,11 +36,21 @@ export function AdminPackageExcelModal({
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!/\.(xlsx|xls)$/i.test(file.name)) {
+      onError('Only .xlsx or .xls workbook files are supported.');
+      e.target.value = '';
+      return;
+    }
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      onError('Excel workbook must be between 1 byte and 5 MB.');
+      e.target.value = '';
+      return;
+    }
     setFileName(file.name);
     setParsing(true);
     try {
       const buffer = await file.arrayBuffer();
-      const result = parsePackagesExcelBuffer(buffer, existingPackages);
+      const result = await parsePackagesExcelBuffer(buffer, existingPackages);
 
       // Apply publish mandatory field downgrade check cleanly with warning
       const checkedRows = result.rows.map((row) => {
@@ -185,9 +195,13 @@ export function AdminPackageExcelModal({
             </label>
             <button
               type="button"
-              onClick={() => {
-                downloadMasterTemplate();
-                onFlash(t('admin.packagesCms.excel.templateDownloaded'));
+              onClick={async () => {
+                try {
+                  await downloadMasterTemplate();
+                  onFlash(t('admin.packagesCms.excel.templateDownloaded'));
+                } catch (err) {
+                  onError(err instanceof Error ? err.message : t('admin.packagesCms.excel.failed'));
+                }
               }}
               className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium border border-[#1C201E]/25 text-[#1C201E] hover:bg-[#F5F2EC] cursor-pointer"
             >

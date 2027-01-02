@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import type * as XlsxType from 'xlsx';
 import { isSafeHttpOrRelativeUrl, sanitizeString, toSlug } from './firestoreValidation';
 import {
   generateUniquePackageCode,
@@ -6,6 +6,7 @@ import {
   normalizePackageStatus,
   statusToFlags,
 } from './packageHelpers';
+import { normalizePackageRecord } from './masterDataRepository';
 import {
   AvailabilityStatus,
   CurrencyCode,
@@ -213,7 +214,8 @@ function formatAddOns(items?: PackageAddOnService[]): string {
     .join('\n');
 }
 
-function packageToRow(pkg: TravelPackage): Record<string, string | number | boolean> {
+function packageToRow(rawPkg: TravelPackage): Record<string, string | number | boolean> {
+  const pkg = normalizePackageRecord(rawPkg);
   const status = normalizePackageStatus(pkg);
   return {
     'Package ID (packageCode)': pkg.packageCode ?? '',
@@ -319,7 +321,7 @@ const SAMPLE_TEMPLATE_PACKAGE: TravelPackage = {
   district: 'Kathmandu, Kaski',
   region: 'Kathmandu & Pokhara',
   destinationSlug: 'kathmandu-valley',
-  relatedDestinationSlugs: ['kathmandu-valley', 'pokhara'],
+  relatedDestinationSlugs: ['kathmandu-valley', 'pokhara-phewa-valley'],
   startPoint: 'Tribhuvan International Airport, Kathmandu',
   endPoint: 'Tribhuvan International Airport, Kathmandu',
   durationDays: 5,
@@ -375,7 +377,7 @@ const SAMPLE_TEMPLATE_PACKAGE: TravelPackage = {
       description: '1-hour early morning Himalayan flight from Kathmandu',
     },
   ],
-  additionalPackages: ['chitwan-wildlife-safari'],
+  additionalPackages: ['chitwan-wildlife-safari-retreat'],
   upgradeOptions: ['5-Star Heritage Luxury Hotel Upgrade'],
   difficulty: 'Easy',
   fitnessLevel: 'Light / Everyday Walking',
@@ -398,8 +400,8 @@ const SAMPLE_TEMPLATE_PACKAGE: TravelPackage = {
   cancellationPolicy: 'Free rescheduling up to 14 days before arrival.',
   refundPolicy: 'Deposit refundable minus bank/permit fees if cancelled 21+ days ahead.',
   bookingConditions: '25% deposit secures hotel and transport confirmation.',
-  imageUrl: '/images/kathmandu-durbar.jpg',
-  galleryImages: ['/images/pokhara-phewa.jpg'],
+  imageUrl: '',
+  galleryImages: [],
   videoUrl: '',
   brochurePdfUrl: '',
   mapLocation: 'Kathmandu Valley -> Pokhara Phewa Lake',
@@ -453,10 +455,11 @@ const SAMPLE_TEMPLATE_PACKAGE: TravelPackage = {
   ],
 };
 
-export function buildMasterWorkbook(
+export async function buildMasterWorkbook(
   pkgs: TravelPackage[],
   options: { isTemplate?: boolean } = {},
-): XLSX.WorkBook {
+): Promise<XlsxType.WorkBook> {
+  const XLSX = await import('xlsx');
   const sourceList = options.isTemplate ? [SAMPLE_TEMPLATE_PACKAGE] : pkgs;
 
   const packageRows = sourceList.map(packageToRow);
@@ -573,13 +576,15 @@ export function buildMasterWorkbook(
   return wb;
 }
 
-export function downloadMasterTemplate(): void {
-  const wb = buildMasterWorkbook([], { isTemplate: true });
+export async function downloadMasterTemplate(): Promise<void> {
+  const XLSX = await import('xlsx');
+  const wb = await buildMasterWorkbook([], { isTemplate: true });
   XLSX.writeFile(wb, 'Tours-Travel-Master-Excel-Template.xlsx');
 }
 
-export function exportPackagesToExcel(pkgs: TravelPackage[]): void {
-  const wb = buildMasterWorkbook(pkgs, { isTemplate: false });
+export async function exportPackagesToExcel(pkgs: TravelPackage[]): Promise<void> {
+  const XLSX = await import('xlsx');
+  const wb = await buildMasterWorkbook(pkgs, { isTemplate: false });
   const dateStamp = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `NHJ-Packages-Master-Export-${dateStamp}.xlsx`);
 }
@@ -639,10 +644,11 @@ const VALID_AVAILABILITY: AvailabilityStatus[] = ['open', 'limited', 'on_request
 const VALID_TOUR_TYPES: TourType[] = ['group', 'private', 'both'];
 const VALID_STATUSES: PackageStatus[] = ['draft', 'published', 'paused', 'archived'];
 
-export function parsePackagesExcelBuffer(
+export async function parsePackagesExcelBuffer(
   buffer: ArrayBuffer | Uint8Array,
   existingPackages: TravelPackage[],
-): ParsedPackageImportResult {
+): Promise<ParsedPackageImportResult> {
+  const XLSX = await import('xlsx');
   const wb = XLSX.read(buffer, { type: 'array' });
   const packagesSheetName =
     wb.SheetNames.find((n) => n.toLowerCase().includes('package')) || wb.SheetNames[0];
@@ -749,6 +755,8 @@ export function parsePackagesExcelBuffer(
     (p) => ({ id: p.id, slug: p.slug, packageCode: p.packageCode }),
   );
 
+  const seenBatchCodes = new Set<string>();
+  const seenBatchSlugs = new Set<string>();
   const parsedRows: ParsedPackageImportRow[] = [];
 
   pkgRowsRaw.forEach((rawRow, idx) => {
@@ -771,11 +779,24 @@ export function parsePackagesExcelBuffer(
       String(getField(rawRow, 'slug', 'Package Slug (slug)', 'Slug') ?? ''),
     );
 
-    const existingMatch = existingPackages.find(
-      (p) =>
-        (rawCode && (p.packageCode || '').toLowerCase() === rawCode.toLowerCase()) ||
-        (rawSlug && p.slug.toLowerCase() === rawSlug.toLowerCase()),
-    );
+    const codeMatch = rawCode
+      ? existingPackages.find(
+          (p) => (p.packageCode || '').trim().toLowerCase() === rawCode.toLowerCase(),
+        )
+      : undefined;
+    const slugMatch = rawSlug
+      ? existingPackages.find((p) => p.slug.trim().toLowerCase() === rawSlug.toLowerCase())
+      : undefined;
+
+    if (codeMatch && slugMatch && codeMatch.id !== slugMatch.id) {
+      errors.push(
+        `Conflict: packageCode "${rawCode}" matches "${codeMatch.title}" (${codeMatch.id}) while slug "${rawSlug}" matches "${slugMatch.title}" (${slugMatch.id}). Resolve manually before importing.`,
+      );
+    }
+
+    const existingMatch = codeMatch && slugMatch && codeMatch.id !== slugMatch.id
+      ? undefined
+      : codeMatch ?? slugMatch;
 
     const categoryRaw = String(getField(rawRow, 'category', 'Category (category)', 'Category') ?? 'tour')
       .trim()
@@ -785,14 +806,27 @@ export function parsePackagesExcelBuffer(
       warnings.push(`Unknown category "${categoryRaw}", defaulted to "tour".`);
     }
 
-    const packageCode =
+    const packageCode = (
       rawCode ||
       existingMatch?.packageCode ||
-      generateUniquePackageCode(category, virtualRegistry, existingMatch?.id);
-    const slug =
+      generateUniquePackageCode(category, virtualRegistry, existingMatch?.id)
+    ).toUpperCase();
+    const slug = (
       rawSlug ||
       existingMatch?.slug ||
-      generateUniquePackageSlug(title || 'package', virtualRegistry, existingMatch?.id);
+      generateUniquePackageSlug(title || 'package', virtualRegistry, existingMatch?.id)
+    ).toLowerCase();
+
+    if (seenBatchCodes.has(packageCode.toLowerCase())) {
+      errors.push(`Duplicate packageCode "${packageCode}" appears more than once in this Excel file.`);
+    } else {
+      seenBatchCodes.add(packageCode.toLowerCase());
+    }
+    if (seenBatchSlugs.has(slug.toLowerCase())) {
+      errors.push(`Duplicate slug "${slug}" appears more than once in this Excel file.`);
+    } else {
+      seenBatchSlugs.add(slug.toLowerCase());
+    }
 
     if (!existingMatch) {
       virtualRegistry.push({ id: `import-${idx}`, slug, packageCode });
@@ -861,7 +895,7 @@ export function parsePackagesExcelBuffer(
       String(
         getField(rawRow, 'imageUrl', 'Main Image URL (imageUrl)', 'Main Image URL') ??
           existingMatch?.imageUrl ??
-          '/images/kathmandu-durbar.jpg',
+          '',
       ),
       500,
     );
@@ -1045,12 +1079,14 @@ export function parsePackagesExcelBuffer(
       guideInfo: sanitizeString(String(getField(rawRow, 'guideInfo', 'Guide Info (guideInfo)') ?? ''), 600),
       porterInfo: sanitizeString(String(getField(rawRow, 'porterInfo', 'Porter Info (porterInfo)') ?? ''), 600),
       guidePorterInfo: sanitizeString(
-        [
-          String(getField(rawRow, 'guideInfo', 'Guide Info (guideInfo)') ?? ''),
-          String(getField(rawRow, 'porterInfo', 'Porter Info (porterInfo)') ?? ''),
-        ]
-          .filter(Boolean)
-          .join(' '),
+        Array.from(
+          new Set(
+            [
+              String(getField(rawRow, 'guideInfo', 'Guide Info (guideInfo)') ?? '').trim(),
+              String(getField(rawRow, 'porterInfo', 'Porter Info (porterInfo)') ?? '').trim(),
+            ].filter(Boolean),
+          ),
+        ).join(' '),
         1000,
       ),
       requiredPermits: splitList(getField(rawRow, 'requiredPermits', 'Permits (requiredPermits)'), 20, 220),
