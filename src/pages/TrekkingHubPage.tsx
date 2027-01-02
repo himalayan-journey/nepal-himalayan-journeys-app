@@ -18,6 +18,8 @@ export function TrekkingHubPage() {
   useEffect(() => {
     if (searchParams.get('subcategory') === 'short') {
       setSearch('short');
+    } else if (search === 'short') {
+      setSearch('');
     }
   }, [searchParams]);
 

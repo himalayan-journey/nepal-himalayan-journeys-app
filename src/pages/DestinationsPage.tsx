@@ -28,9 +28,7 @@ export function DestinationsPage() {
 
   useEffect(() => {
     const r = searchParams.get('region');
-    if (r) {
-      setRegionFilter(r);
-    }
+    setRegionFilter(r || 'all');
   }, [searchParams]);
 
   usePageSeo({
@@ -42,7 +40,7 @@ export function DestinationsPage() {
   });
 
   const activeDestinations = useMemo(
-    () => destinations.filter((d) => !d.archived),
+    () => destinations.filter((d) => !d.archived && d.slug !== 'everest-khumbu'),
     [destinations],
   );
 
