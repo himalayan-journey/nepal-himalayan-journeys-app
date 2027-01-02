@@ -503,8 +503,8 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                 ))}
               </select>
               {selectedPackage && (
-                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
+                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3.5 text-xs text-[#1C201E] space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-semibold text-[#1A3C2F]">
                       {selectedPackage.title}
                       {selectedPackage.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
@@ -519,33 +519,68 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
                       {selectedPackage.region ? ` · ${selectedPackage.region}` : ''}
                     </p>
                   </div>
-                  <div className="text-right tabular-nums">
-                    {selectedPackagePricing?.hasApprovedPrice ? (
-                      <>
-                        <p className="font-semibold text-[#1A3C2F]">
-                          {t('forms.bookingSummary.estPerPerson', {
-                            price: formatMoney(
-                              selectedPackagePricing.unitPrice,
-                              selectedPackagePricing.currency,
-                            ),
-                          })}
-                        </p>
-                        <p className="text-[#5A625D]">
-                          {t('forms.bookingSummary.estTotal', {
-                            count: totalBookingTravelers,
-                            price: formatMoney(
-                              selectedPackagePricing.unitPrice * totalBookingTravelers,
-                              selectedPackagePricing.currency,
-                            ),
-                          })}
-                        </p>
-                      </>
-                    ) : (
-                      <p className="font-medium text-[#9A6B1A]">
-                        {t('forms.bookingSummary.priceOnRequest')}
-                      </p>
-                    )}
-                  </div>
+
+                  {(() => {
+                    const unitRate = selectedPackagePricing?.unitPrice ?? 0;
+                    const rateCurrency = selectedPackagePricing?.currency ?? 'NPR';
+                    const hasConfiguredRate = unitRate > 0;
+                    const estimatedTotal = hasConfiguredRate
+                      ? unitRate * totalBookingTravelers
+                      : 0;
+
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2.5 border-t border-[#1A3C2F]/12 tabular-nums">
+                        <div>
+                          <p className="text-[11px] text-[#5A625D] mb-0.5">
+                            {t('forms.bookingSummary.rateLabel')}
+                          </p>
+                          <p
+                            className={
+                              hasConfiguredRate
+                                ? 'text-sm font-semibold text-[#1A3C2F]'
+                                : 'text-sm font-medium text-[#9A6B1A]'
+                            }
+                          >
+                            {hasConfiguredRate
+                              ? formatMoney(unitRate, rateCurrency)
+                              : t('forms.bookingSummary.toBeConfirmed')}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="text-[11px] text-[#5A625D] mb-0.5">
+                            {t('forms.bookingSummary.qtyLabel')}
+                          </p>
+                          <p className="text-sm font-semibold text-[#1C201E]">
+                            {totalBookingTravelers === 1
+                              ? t('forms.bookingSummary.qtyTravelerSingular', {
+                                  count: totalBookingTravelers,
+                                })
+                              : t('forms.bookingSummary.qtyTravelers', {
+                                  count: totalBookingTravelers,
+                                })}
+                          </p>
+                        </div>
+
+                        <div className="sm:text-right">
+                          <p className="text-[11px] text-[#5A625D] mb-0.5">
+                            {t('forms.bookingSummary.totalLabel')}
+                          </p>
+                          <p
+                            className={
+                              hasConfiguredRate
+                                ? 'text-sm font-semibold text-[#1A3C2F]'
+                                : 'text-sm font-medium text-[#9A6B1A]'
+                            }
+                          >
+                            {hasConfiguredRate
+                              ? formatMoney(estimatedTotal, rateCurrency)
+                              : t('forms.bookingSummary.quotedOnInquiry')}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
             </label>

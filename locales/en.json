@@ -640,7 +640,7 @@
       "reviewsEmpty": "No verified reviews published for this package yet.",
       "writeReview": "Share a review for this trip",
       "relatedPackages": "Related Packages",
-      "inquireHeading": "Inquire About This Package",
+      "inquireHeading": "Booking Inquiry",
       "inquireBody": "Request current availability, custom date adjustments, or a verified quotation. No booking is confirmed until we reply.",
       "pricingHeading": "Pricing & Availability",
       "verifiedPerPerson": "Verified starting price per person",
@@ -793,6 +793,13 @@
     "bookingSummary": {
       "daysOnly": "{{days}} Days",
       "daysNights": "{{days}} Days / {{nights}} Nights",
+      "rateLabel": "Rate (Per Person)",
+      "toBeConfirmed": "To be confirmed",
+      "qtyLabel": "Qty (Travelers)",
+      "qtyTravelers": "{{count}} Travelers",
+      "qtyTravelerSingular": "{{count}} Traveler",
+      "totalLabel": "Estimated Total Amount",
+      "quotedOnInquiry": "Quoted on inquiry",
       "estPerPerson": "Est. {{price}} / person",
       "estTotal": "Estimated total ({{count}} pax): {{price}} — final quote confirmed in writing",
       "priceOnRequest": "Price on Request — custom quote after review"
