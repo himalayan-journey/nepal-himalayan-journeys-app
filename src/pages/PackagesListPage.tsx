@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { usePageSeo } from '../lib/seo';
@@ -70,8 +71,13 @@ export function PackagesListPage({
   categoryFilter = 'all',
 }: PackagesListPageProps) {
   const { packages, packageCategories, destinations, settings, contentLoading, t } = useApp();
+  const [searchParams] = useSearchParams();
   const [search, setSearch] = useState('');
-  const [destinationFilter, setDestinationFilter] = useState('all');
+  const [destinationFilter, setDestinationFilter] = useState(() => searchParams.get('destination') || 'all');
+
+  useEffect(() => {
+    setDestinationFilter(searchParams.get('destination') || 'all');
+  }, [searchParams]);
   const [tourCategoryFilter, setTourCategoryFilter] = useState('all');
   const [durationFilter, setDurationFilter] = useState<DurationFilter>('all');
   const [budgetFilter, setBudgetFilter] = useState<BudgetFilter>('all');

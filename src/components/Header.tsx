@@ -28,22 +28,16 @@ const FEATURED_ADVENTURE_SLUGS = [
 
 const NAV_GROUPS: DropdownGroup[] = [
   {
-    labelKey: 'nav.groups.destinations',
-    defaultPath: '/destinations',
-    items: [
-      { key: 'allDestinations', to: '/destinations' },
-      { key: 'everestRegion', to: '/destinations?region=Everest Region' },
-      { key: 'annapurnaRegion', to: '/destinations?region=Annapurna Region' },
-      { key: 'kathmanduValley', to: '/destinations?region=Kathmandu Valley' },
-      { key: 'chitwanTerai', to: '/destinations?region=Wildlife Destinations' },
-    ],
-  },
-  {
     labelKey: 'nav.groups.trekking',
     defaultPath: '/trekking',
     items: [
       { key: 'trekkingPackages', to: '/trekking' },
       { key: 'shortScenicTreks', to: '/trekking?subcategory=short' },
+      { key: 'everestRegion', to: '/trekking?region=Everest Region' },
+      { key: 'annapurnaRegion', to: '/trekking?region=Annapurna Region' },
+      { key: 'langtangRegion', to: '/trekking?region=Langtang Region' },
+      { key: 'manasluRegion', to: '/trekking?region=Manaslu Region' },
+      { key: 'mustangRegion', to: '/trekking?region=Mustang Region' },
     ],
   },
   {
@@ -51,6 +45,8 @@ const NAV_GROUPS: DropdownGroup[] = [
     defaultPath: '/tour-packages',
     items: [
       { key: 'tourPackages', to: '/tour-packages' },
+      { key: 'kathmanduValley', to: '/tour-packages?destination=kathmandu-valley' },
+      { key: 'pokharaRegion', to: '/tour-packages?destination=pokhara-phewa-valley' },
       { key: 'wildlifeRetreats', to: '/wildlife-safari' },
       { key: 'pilgrimageCircuits', to: '/pilgrimage-tours' },
       { key: 'internationalTours', to: '/international-tours' },

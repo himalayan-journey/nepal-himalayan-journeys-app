@@ -252,6 +252,22 @@
         "label": "Wildlife Destinations",
         "desc": "Chitwan, Bardia & Terai plains"
       },
+      "langtangRegion": {
+        "label": "Langtang Region",
+        "desc": "Langtang Valley, Gosaikunda & Helambu"
+      },
+      "manasluRegion": {
+        "label": "Manaslu Region",
+        "desc": "Manaslu Circuit & Tsum Valley"
+      },
+      "mustangRegion": {
+        "label": "Upper Mustang",
+        "desc": "Lo Manthang & rain-shadow canyons"
+      },
+      "pokharaRegion": {
+        "label": "Pokhara Valley",
+        "desc": "Phewa Lake, Sarangkot & Begnas"
+      },
       "trekkingPackages": {
         "label": "All Trekking Packages",
         "desc": "Everest, Annapurna & high passes"
@@ -270,11 +286,11 @@
       },
       "wildlifeRetreats": {
         "label": "Wildlife & Safari",
-        "desc": "Guided naturalist retreats"
+        "desc": "Chitwan, Bardia & Terai safaris"
       },
       "pilgrimageCircuits": {
         "label": "Pilgrimage Tours",
-        "desc": "Buddhist & Hindu circuits"
+        "desc": "Lumbini, Janakpur & sacred circuits"
       },
       "internationalTours": {
         "label": "International Tours",

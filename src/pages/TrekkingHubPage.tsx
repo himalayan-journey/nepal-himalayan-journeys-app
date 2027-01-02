@@ -16,6 +16,9 @@ export function TrekkingHubPage() {
   const [difficulty, setDifficulty] = useState<'all' | DifficultyLevel>('all');
 
   useEffect(() => {
+    const regionParam = searchParams.get('region');
+    setSelectedRegion(regionParam || 'all');
+
     if (searchParams.get('subcategory') === 'short') {
       setSearch('short');
     } else if (search === 'short') {
