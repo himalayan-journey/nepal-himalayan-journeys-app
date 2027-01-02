@@ -30,7 +30,6 @@ const NAV_GROUPS: DropdownGroup[] = [
     items: [
       { key: 'trekkingPackages', to: '/trekking' },
       { key: 'shortScenicTreks', to: '/trekking?subcategory=short' },
-      { key: 'adventureActivities', to: '/adventure' },
     ],
   },
   {
@@ -85,6 +84,8 @@ export function Header() {
   const headerRef = useRef<HTMLElement>(null);
   const location = useLocation();
   const isHomeActive = location.pathname === '/' || location.pathname === '';
+  const isAdventureActive =
+    location.pathname === '/adventure' || location.pathname.startsWith('/adventure/');
 
   const handleHomeClick = () => {
     setOpenMenu(null);
@@ -133,12 +134,12 @@ export function Header() {
       }`}
     >
       {/* Strict 3-zone flexible Top Bar */}
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 min-h-16 md:min-h-[72px] py-2 flex items-center justify-between gap-4 xl:gap-8">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 min-h-16 md:min-h-[72px] py-2 flex items-center justify-between gap-4 xl:gap-6">
         {/* Zone 1: Brand Wordmark */}
         <Link
           to="/"
           onClick={handleHomeClick}
-          className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-semibold tracking-tight text-[#1A3C2F] shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F]"
+          className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-semibold tracking-tight text-[#1A3C2F] shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1A3C2F]"
         >
           {settings.logoUrl && isSafeHttpOrRelativeUrl(settings.logoUrl) && (
             <img
@@ -153,7 +154,7 @@ export function Header() {
         {/* Zone 2: Primary nav links with flexible dropdown menus */}
         <nav
           aria-label={t('nav.ariaMain')}
-          className="hidden lg:flex items-center flex-wrap justify-center gap-x-5 xl:gap-x-7 gap-y-1 text-sm font-medium text-[#1C201E]"
+          className="hidden lg:flex items-center flex-nowrap justify-center gap-x-4 xl:gap-x-6 text-sm font-medium text-[#1C201E]"
         >
           <Link
             to="/"
@@ -176,53 +177,73 @@ export function Header() {
               return location.pathname === basePath || location.pathname.startsWith(`${basePath}/`);
             });
             return (
-              <div
-                key={group.labelKey}
-                className="relative"
-                onMouseEnter={() => setOpenMenu(group.labelKey)}
-                onMouseLeave={() => setOpenMenu(null)}
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
-                  aria-expanded={isOpen}
-                  aria-haspopup="true"
-                  className={`flex items-center gap-1 py-2 whitespace-nowrap transition-colors cursor-pointer ${
-                    isGroupActive
-                      ? 'text-[#1A3C2F]'
-                      : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
-                  }`}
+              <React.Fragment key={group.labelKey}>
+                <div
+                  className="relative"
+                  onMouseEnter={() => setOpenMenu(group.labelKey)}
+                  onMouseLeave={() => setOpenMenu(null)}
                 >
-                  <span>{t(group.labelKey)}</span>
-                  <ChevronDown
-                    className={`w-3.5 h-3.5 shrink-0 opacity-60 transition-transform duration-150 ${
-                      isOpen ? 'rotate-180' : ''
+                  <button
+                    type="button"
+                    onClick={() => setOpenMenu(isOpen ? null : group.labelKey)}
+                    aria-expanded={isOpen}
+                    aria-haspopup="true"
+                    className={`flex items-center gap-1 py-2 whitespace-nowrap transition-colors cursor-pointer ${
+                      isGroupActive
+                        ? 'text-[#1A3C2F]'
+                        : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
                     }`}
-                    aria-hidden="true"
-                  />
-                </button>
+                  >
+                    <span>{t(group.labelKey)}</span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 shrink-0 opacity-60 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                      aria-hidden="true"
+                    />
+                  </button>
 
-                {isOpen && (
-                  <div className="absolute left-0 top-full pt-1 min-w-[16rem] max-w-[22rem] w-max">
-                    <div className="bg-white border border-[#1C201E]/10 shadow-xl shadow-[#1A3C2F]/8 py-2">
-                      {group.items.map((item) => (
-                        <Link
-                          key={item.to + item.key}
-                          to={item.to}
-                          className="block px-4 py-2.5 hover:bg-[#F5F2EC] transition-colors"
-                        >
-                          <div className="text-sm font-medium text-[#1C201E]">
-                            {t(`nav.items.${item.key}.label`)}
-                          </div>
-                          <div className="text-xs text-[#5A625D] mt-0.5 leading-snug">
-                            {t(`nav.items.${item.key}.desc`)}
-                          </div>
-                        </Link>
-                      ))}
+                  {isOpen && (
+                    <div className="absolute left-0 top-full pt-1 min-w-[16rem] max-w-[22rem] w-max">
+                      <div className="bg-white border border-[#1C201E]/10 shadow-xl shadow-[#1A3C2F]/8 py-2">
+                        {group.items.map((item) => (
+                          <Link
+                            key={item.to + item.key}
+                            to={item.to}
+                            className="block px-4 py-2.5 hover:bg-[#F5F2EC] transition-colors"
+                          >
+                            <div className="text-sm font-medium text-[#1C201E]">
+                              {t(`nav.items.${item.key}.label`)}
+                            </div>
+                            <div className="text-xs text-[#5A625D] mt-0.5 leading-snug">
+                              {t(`nav.items.${item.key}.desc`)}
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
+                </div>
+
+                {group.labelKey === 'nav.groups.tours' && (
+                  <Link
+                    to="/adventure"
+                    onMouseEnter={() => setOpenMenu(null)}
+                    onClick={() => {
+                      setOpenMenu(null);
+                      setMobileOpen(false);
+                    }}
+                    aria-current={isAdventureActive ? 'page' : undefined}
+                    className={`py-2 whitespace-nowrap transition-colors ${
+                      isAdventureActive
+                        ? 'text-[#1A3C2F]'
+                        : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                    }`}
+                  >
+                    {t('nav.groups.adventure')}
+                  </Link>
                 )}
-              </div>
+              </React.Fragment>
             );
           })}
         </nav>
@@ -286,22 +307,41 @@ export function Header() {
             </div>
 
             {NAV_GROUPS.map((group) => (
-              <div key={group.labelKey} className="pb-4 border-b border-[#1C201E]/8">
-                <p className="font-display text-sm font-semibold text-[#1A3C2F] mb-2">
-                  {t(group.labelKey)}
-                </p>
-                <div className="grid grid-cols-1 gap-0.5">
-                  {group.items.map((item) => (
-                    <Link
-                      key={item.to + item.key}
-                      to={item.to}
-                      className="flex items-center min-h-[44px] text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
-                    >
-                      {t(`nav.items.${item.key}.label`)}
-                    </Link>
-                  ))}
+              <React.Fragment key={group.labelKey}>
+                <div className="pb-4 border-b border-[#1C201E]/8">
+                  <p className="font-display text-sm font-semibold text-[#1A3C2F] mb-2">
+                    {t(group.labelKey)}
+                  </p>
+                  <div className="grid grid-cols-1 gap-0.5">
+                    {group.items.map((item) => (
+                      <Link
+                        key={item.to + item.key}
+                        to={item.to}
+                        className="flex items-center min-h-[44px] text-sm text-[#1C201E]/85 hover:text-[#1A3C2F]"
+                      >
+                        {t(`nav.items.${item.key}.label`)}
+                      </Link>
+                    ))}
+                  </div>
                 </div>
-              </div>
+
+                {group.labelKey === 'nav.groups.tours' && (
+                  <div className="pb-4 border-b border-[#1C201E]/8">
+                    <Link
+                      to="/adventure"
+                      onClick={() => setMobileOpen(false)}
+                      aria-current={isAdventureActive ? 'page' : undefined}
+                      className={`flex items-center min-h-[44px] font-display text-sm font-semibold transition-colors ${
+                        isAdventureActive
+                          ? 'text-[#1A3C2F]'
+                          : 'text-[#1C201E]/85 hover:text-[#1A3C2F]'
+                      }`}
+                    >
+                      {t('nav.groups.adventure')}
+                    </Link>
+                  </div>
+                )}
+              </React.Fragment>
             ))}
 
             <div
