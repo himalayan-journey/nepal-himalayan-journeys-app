@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { doc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 import { CheckCircle2, Download, Mail, MessageCircle, ShieldCheck } from 'lucide-react';
 import { db } from '../lib/firebase';
@@ -103,6 +104,7 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
   }, [defaultPackageTitle]);
 
   const totalBookingTravelers = Math.max(1, (Number(adultsCount) || 0) + (Number(childrenCount) || 0));
+  const hasPreselectedPackage = Boolean(defaultPackageTitle && defaultPackageTitle.trim());
 
   const selectedPackage = useMemo(
     () => (packageTitle ? masterRepo.resolvePackage({ title: packageTitle }) : undefined),
@@ -569,39 +571,79 @@ export function InquiryForm({ mode, defaultPackageTitle = '' }: InquiryFormProps
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <label className="block sm:col-span-3">
               <span className="text-sm font-medium text-[#1C201E] block mb-1.5">{t('forms.labels.package')}</span>
-              <select
-                value={packageTitle}
-                onChange={(e) => setPackageTitle(e.target.value)}
-                className="w-full border border-[#1C201E]/20 bg-white px-3 py-2.5 text-sm focus:border-[#1A3C2F] focus:outline-none"
-              >
-                <option value="">{t('forms.placeholders.generalPackage')}</option>
-                {packages.map((p) => (
-                  <option key={p.id} value={p.title}>
-                    {p.packageCode ? `[${p.packageCode}] ` : ''}{p.title}
-                  </option>
-                ))}
-              </select>
-              {selectedPackage && (
-                <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
-                  <div className="space-y-0.5">
-                    <p className="font-semibold text-[#1A3C2F]">
-                      {selectedPackage.title}
-                      {selectedPackage.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
-                    </p>
-                    <p className="text-[#5A625D]">
-                      {selectedPackage.durationNights
-                        ? t('forms.bookingSummary.daysNights', {
-                            days: selectedPackage.durationDays,
-                            nights: selectedPackage.durationNights,
-                          })
-                        : t('forms.bookingSummary.daysOnly', { days: selectedPackage.durationDays })}
-                      {selectedPackage.region ? ` · ${selectedPackage.region}` : ''}
+              {hasPreselectedPackage ? (
+                <div>
+                  <div className="bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
+                    <div className="space-y-0.5">
+                      <p className="font-semibold text-[#1A3C2F]">
+                        {selectedPackage ? selectedPackage.title : packageTitle}
+                        {selectedPackage?.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
+                      </p>
+                      <p className="text-[#5A625D]">
+                        {selectedPackage
+                          ? selectedPackage.durationNights
+                            ? t('forms.bookingSummary.daysNights', {
+                                days: selectedPackage.durationDays,
+                                nights: selectedPackage.durationNights,
+                              })
+                            : t('forms.bookingSummary.daysOnly', { days: selectedPackage.durationDays })
+                          : ''}
+                        {selectedPackage?.region ? ` · ${selectedPackage.region}` : ''}
+                      </p>
+                    </div>
+                    <p className="font-medium text-[#1A3C2F]">
+                      {t('forms.bookingSummary.priceOnRequest')}
                     </p>
                   </div>
-                  <p className="font-medium text-[#1A3C2F]">
-                    {t('forms.bookingSummary.priceOnRequest')}
+                  <p className="mt-2 text-xs text-[#5A625D]">
+                    Package is pre-selected. To choose a different package, please go to{' '}
+                    <Link to="/trekking" className="text-[#1A3C2F] font-medium underline hover:text-[#122920]">
+                      Trekking
+                    </Link>{' '}
+                    or{' '}
+                    <Link to="/tour-packages" className="text-[#1A3C2F] font-medium underline hover:text-[#122920]">
+                      Tours
+                    </Link>
+                    .
                   </p>
                 </div>
+              ) : (
+                <>
+                  <select
+                    value={packageTitle}
+                    onChange={(e) => setPackageTitle(e.target.value)}
+                    className="w-full border border-[#1C201E]/20 bg-white px-3 py-2.5 text-sm focus:border-[#1A3C2F] focus:outline-none"
+                  >
+                    <option value="">{t('forms.placeholders.generalPackage')}</option>
+                    {packages.map((p) => (
+                      <option key={p.id} value={p.title}>
+                        {p.packageCode ? `[${p.packageCode}] ` : ''}{p.title}
+                      </option>
+                    ))}
+                  </select>
+                  {selectedPackage && (
+                    <div className="mt-2.5 bg-[#F5F2EC] border border-[#1A3C2F]/15 px-4 py-3 text-xs text-[#1C201E] flex flex-wrap items-center justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-[#1A3C2F]">
+                          {selectedPackage.title}
+                          {selectedPackage.packageCode ? ` · ${selectedPackage.packageCode}` : ''}
+                        </p>
+                        <p className="text-[#5A625D]">
+                          {selectedPackage.durationNights
+                            ? t('forms.bookingSummary.daysNights', {
+                                days: selectedPackage.durationDays,
+                                nights: selectedPackage.durationNights,
+                              })
+                            : t('forms.bookingSummary.daysOnly', { days: selectedPackage.durationDays })}
+                          {selectedPackage.region ? ` · ${selectedPackage.region}` : ''}
+                        </p>
+                      </div>
+                      <p className="font-medium text-[#1A3C2F]">
+                        {t('forms.bookingSummary.priceOnRequest')}
+                      </p>
+                    </div>
+                  )}
+                </>
               )}
             </label>
             <label className="block">
